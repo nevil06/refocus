@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.Log
 import android.util.LruCache
+import com.refocusagain.refocus_again.blocking.EssentialApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -21,32 +22,6 @@ object InstalledAppsProvider {
 
     // Memory cache for icon byte arrays (stores up to 300 app icons)
     private val iconCache = object : LruCache<String, ByteArray>(300) {}
-
-    // Top distracting apps catalog
-    private val POPULAR_APPS = listOf(
-        Pair("Instagram", "com.instagram.android"),
-        Pair("YouTube", "com.google.android.youtube"),
-        Pair("Snapchat", "com.snapchat.android"),
-        Pair("Reddit", "com.reddit.frontpage"),
-        Pair("Chrome", "com.android.chrome"),
-        Pair("TikTok", "com.zhiliaoapp.musically"),
-        Pair("Facebook", "com.facebook.katana"),
-        Pair("X (Twitter)", "com.twitter.android"),
-        Pair("Netflix", "com.netflix.mediaclient"),
-        Pair("Discord", "com.discord"),
-        Pair("Pinterest", "com.pinterest"),
-        Pair("WhatsApp", "com.whatsapp"),
-        Pair("Telegram", "org.telegram.messenger"),
-        Pair("Spotify", "com.spotify.music"),
-        Pair("Amazon Prime Video", "com.amazon.avod.thirdpartyclient"),
-        Pair("Twitch", "tv.twitch.android.app"),
-        Pair("Roblox", "com.roblox.client"),
-        Pair("Candy Crush", "com.king.candycrushsaga"),
-        Pair("Subway Surfers", "com.kiloo.subwaysurf"),
-        Pair("Brawl Stars", "com.supercell.brawlstars"),
-        Pair("Clash Royale", "com.supercell.clashroyale"),
-        Pair("PUBG Mobile", "com.tencent.ig")
-    )
 
     private fun drawableToByteArray(drawable: Drawable?, size: Int = ICON_SIZE_PX): ByteArray? {
         if (drawable == null) return null
@@ -176,6 +151,7 @@ object InstalledAppsProvider {
                     mapOf(
                         "appName" to name,
                         "packageName" to pkg,
+                        "group" to AppGroups.groupOf(pkg, resolveInfo.activityInfo.applicationInfo.category),
                         "iconBytes" to iconBytes,
                         "iconBase64" to ""
                     )
@@ -220,6 +196,7 @@ object InstalledAppsProvider {
                         mapOf(
                             "appName" to name,
                             "packageName" to pkg,
+                            "group" to AppGroups.groupOf(pkg, appInfo.category),
                             "iconBytes" to iconBytes,
                             "iconBase64" to ""
                         )
@@ -230,32 +207,14 @@ object InstalledAppsProvider {
             Log.e(TAG, "Error in getInstalledApplications: ${e.message}", e)
         }
 
-        // 3. Fallback: Always ensure top popular distracting apps are in the list
-        for ((name, pkg) in POPULAR_APPS) {
-            if (!seenPackages.contains(pkg)) {
-                seenPackages.add(pkg)
-                val iconBytes = getIconBytes(pm, pkg)
-
-                appList.add(
-                    mapOf(
-                        "appName" to name,
-                        "packageName" to pkg,
-                        "iconBytes" to iconBytes,
-                        "iconBase64" to ""
-                    )
-                )
-            }
+        // Payments, banking, calls and similar apps are not offered for blocking at all.
+        val roles = EssentialApps.roleHolders(context)
+        appList.removeAll { app ->
+            val pkg = app["packageName"] as String
+            EssentialApps.isEssentialByName(pkg) || pkg.lowercase() in roles
         }
 
         appList.sortBy { (it["appName"] as? String)?.lowercase() ?: "" }
-
-        Log.i("AppIconDiag", "=== Native getInstalledApps discovered ${appList.size} apps ===")
-        for (app in appList) {
-            val pkg = app["packageName"] as? String ?: ""
-            val name = app["appName"] as? String ?: ""
-            val bytes = app["iconBytes"] as? ByteArray
-            Log.i("AppIconDiag", "Native App: $pkg ($name) -> iconBytes size: ${bytes?.size}")
-        }
 
         appList
     }

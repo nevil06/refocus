@@ -1,63 +1,50 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../app/theme.dart';
 import '../../../core/models/focus_session.dart';
 import '../../../core/widgets/refocus_components.dart';
 
+/// Asks for confirmation before a session ends early. Stricter modes make it take longer, but every
+/// mode has a way out.
 class StrictModeStopDialog extends StatefulWidget {
   final StrictModeType strictModeType;
   final VoidCallback onConfirmStop;
 
-  const StrictModeStopDialog({
-    super.key,
-    required this.strictModeType,
-    required this.onConfirmStop,
-  });
+  const StrictModeStopDialog({super.key, required this.strictModeType, required this.onConfirmStop});
 
   static Future<void> show(
     BuildContext context, {
-    bool? isStrictMode,
-    StrictModeType? strictModeType,
+    required StrictModeType strictModeType,
     required VoidCallback onConfirmStop,
-  }) {
-    final resolvedType = strictModeType ??
-        (isStrictMode == true ? StrictModeType.friction : StrictModeType.off);
+  }) =>
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => StrictModeStopDialog(strictModeType: strictModeType, onConfirmStop: onConfirmStop),
+      );
 
-    return showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => StrictModeStopDialog(
-        strictModeType: resolvedType,
-        onConfirmStop: onConfirmStop,
-      ),
-    );
-  }
+  static int waitSecondsFor(StrictModeType mode) => switch (mode) {
+        StrictModeType.off => 0,
+        StrictModeType.friction => 5,
+        StrictModeType.locked => 60,
+      };
 
   @override
   State<StrictModeStopDialog> createState() => _StrictModeStopDialogState();
 }
 
 class _StrictModeStopDialogState extends State<StrictModeStopDialog> {
-  late int _countdown;
+  late int _countdown = StrictModeStopDialog.waitSecondsFor(widget.strictModeType);
   Timer? _timer;
-  final TextEditingController _confirmController = TextEditingController();
+  final _controller = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    final isLocked = widget.strictModeType == StrictModeType.locked;
-    final isFriction = widget.strictModeType == StrictModeType.friction;
-
-    _countdown = isLocked ? 10 : (isFriction ? 5 : 0);
-
     if (_countdown > 0) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (_countdown > 0) {
-          if (mounted) setState(() => _countdown--);
-        } else {
-          t.cancel();
-        }
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        setState(() => _countdown--);
+        if (_countdown <= 0) timer.cancel();
       });
     }
   }
@@ -65,92 +52,19 @@ class _StrictModeStopDialogState extends State<StrictModeStopDialog> {
   @override
   void dispose() {
     _timer?.cancel();
-    _confirmController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.strictModeType == StrictModeType.off) {
-      return AlertDialog(
-        backgroundColor: AppColors.surfaceContainerHigh,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.extraLargeRadius,
-          side: BorderSide(color: AppColors.border),
-        ),
-        title: Text(
-          'End Focus Session?',
-          style: GoogleFonts.outfit(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Text(
-          'Your session will be marked as interrupted and shielded apps will be unlocked.',
-          style: GoogleFonts.inter(
-            color: AppColors.textSecondary,
-            fontSize: 13,
-            height: 1.4,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Stay Focused', style: TextStyle(color: AppColors.textSecondary)),
-          ),
-          RefocusButton(
-            text: 'Stop Session',
-            variant: RefocusButtonVariant.danger,
-            isFullWidth: false,
-            height: 44,
-            onPressed: () {
-              Navigator.pop(context);
-              widget.onConfirmStop();
-            },
-          ),
-        ],
-      );
-    }
-
-    final isLocked = widget.strictModeType == StrictModeType.locked;
-    final isWordConfirmed = _confirmController.text.trim().toUpperCase() == 'STOP';
-    final canStop = _countdown == 0 && isWordConfirmed;
+    final mode = widget.strictModeType;
+    final isLocked = mode == StrictModeType.locked;
+    final needsWord = mode != StrictModeType.off;
+    final canStop = _countdown <= 0 && (!needsWord || _controller.text.trim().toUpperCase() == 'STOP');
 
     return AlertDialog(
-      backgroundColor: AppColors.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadius.extraLargeRadius,
-        side: BorderSide(color: AppColors.border),
-      ),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: (isLocked ? AppColors.coralRed : AppColors.amber).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(AppRadius.small),
-            ),
-            child: Icon(
-              isLocked ? Icons.emergency_rounded : Icons.lock_clock_rounded,
-              color: isLocked ? AppColors.coralRed : AppColors.amber,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              isLocked ? 'Emergency Exit' : 'Friction Mode Active',
-              style: GoogleFonts.outfit(
-                color: AppColors.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
+      title: Text(isLocked ? 'Emergency exit' : 'End this session?'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -158,60 +72,37 @@ class _StrictModeStopDialogState extends State<StrictModeStopDialog> {
           children: [
             Text(
               isLocked
-                  ? 'Locked Mode protects your deep work, but your safety always comes first. If you need to answer a call or reach emergency services, you can safely unlock your device.'
-                  : 'You enabled Friction Mode to protect your deep focus. Early cancellation requires deliberate confirmation.',
-              style: GoogleFonts.inter(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                height: 1.4,
-              ),
+                  ? 'Calls, messages and payments already work without ending the session. If you still need out, wait a minute and type STOP.'
+                  : 'Your apps unlock and the session is saved as ended early.',
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Type "STOP" to confirm:',
-              style: GoogleFonts.inter(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
+            if (needsWord) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: _controller,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(hintText: 'Type STOP'),
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _confirmController,
-              autofocus: true,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Type STOP',
-              ),
-            ),
+            ],
             if (_countdown > 0) ...[
               const SizedBox(height: 12),
-              Text(
-                isLocked
-                    ? 'Emergency verification pause: $_countdown seconds...'
-                    : 'Please pause for $_countdown seconds to reconsider...',
-                style: GoogleFonts.inter(
-                  color: isLocked ? AppColors.coralRed : AppColors.amber,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text('You can end it in $_countdown seconds', style: context.text.bodyMedium),
             ],
           ],
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actionsOverflowButtonSpacing: 8,
       actions: [
-        TextButton(
+        RefocusButton(
+          text: 'Keep focusing',
+          isFullWidth: false,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Stay Focused', style: TextStyle(color: AppColors.textSecondary)),
         ),
         RefocusButton(
-          text: isLocked ? 'Emergency Stop & Unpin' : 'Give Up & Stop',
+          text: 'End session',
           variant: RefocusButtonVariant.danger,
           isFullWidth: false,
-          height: 44,
           onPressed: canStop
               ? () {
                   Navigator.pop(context);

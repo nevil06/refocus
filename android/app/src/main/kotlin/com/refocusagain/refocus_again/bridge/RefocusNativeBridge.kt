@@ -2,8 +2,6 @@ package com.refocusagain.refocus_again.bridge
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AppOpsManager
-import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -11,17 +9,19 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
-import android.os.Process
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.Log
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.refocusagain.refocus_again.MainActivity
 import com.refocusagain.refocus_again.apps.InstalledAppsProvider
+import com.refocusagain.refocus_again.blocking.EssentialApps
 import com.refocusagain.refocus_again.blocking.NotificationBlockController
 import com.refocusagain.refocus_again.blocking.SessionStateManager
+import com.refocusagain.refocus_again.blocking.UsageAccess
 import com.refocusagain.refocus_again.service.FocusBlockerService
-import com.refocusagain.refocus_again.service.RefocusAccessibilityService
 import com.refocusagain.refocus_again.service.RefocusNotificationListener
+import com.refocusagain.refocus_again.ui.VideoActivity
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -34,6 +34,7 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
     companion object {
         const val CHANNEL_NAME = "com.refocusagain.app/bridge"
         private const val TAG = "RefocusNativeBridge"
+        private const val REQUEST_POST_NOTIFICATIONS = 4711
 
         fun registerWith(messenger: BinaryMessenger, context: Context, activity: Activity?): RefocusNativeBridge {
             val channel = MethodChannel(messenger, CHANNEL_NAME)
@@ -47,12 +48,25 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "isAccessibilityEnabled" -> {
-                result.success(isAccessibilityServiceEnabled())
+            "canShowBlockScreen" -> {
+                result.success(Settings.canDrawOverlays(context))
             }
-            "openAccessibilitySettings" -> {
-                openAccessibilitySettings()
+            "openBlockScreenSettings" -> {
+                openAppSettingsPage(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
                 result.success(true)
+            }
+            "requestNotificationPermission" -> {
+                requestNotificationPermission()
+                result.success(true)
+            }
+            "getSessionStats" -> {
+                result.success(
+                    mapOf(
+                        "blockedAttempts" to SessionStateManager.getBlockedAttempts(context),
+                        "unprotectedSeconds" to SessionStateManager.getUnprotectedMillis(context) / 1000,
+                        "breaksLeft" to SessionStateManager.getBreaksLeft(context)
+                    )
+                )
             }
             "getInstalledApps" -> {
                 scope.launch {
@@ -65,6 +79,10 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
                 }
             }
             "startBlocking" -> {
+                if (!UsageAccess.isGranted(context)) {
+                    result.error("USAGE_ACCESS_MISSING", "Usage Access is off, so apps cannot be blocked.", null)
+                    return
+                }
                 try {
                     val sessionId = call.argument<String>("sessionId") ?: ""
                     val startTimeEpochMs = (call.argument<Number>("startTimeEpochMs"))?.toLong() ?: System.currentTimeMillis()
@@ -81,7 +99,7 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
                         startTimeEpochMs,
                         endTimeEpochMs,
                         durationSeconds,
-                        blockedPackages,
+                        EssentialApps.removeEssential(context, blockedPackages),
                         isStrict,
                         label,
                         strictModeType
@@ -106,7 +124,10 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
                 result.success(SessionStateManager.isSessionActive(context))
             }
             "getActiveSessionState" -> {
-                result.success(SessionStateManager.getActiveSessionData(context))
+                val session = SessionStateManager.getActiveSessionData(context)
+                // Android or the user may have stopped the service; opening Refocus picks it up again.
+                if (session != null && !FocusBlockerService.isRunning) FocusBlockerService.startService(context)
+                result.success(session)
             }
             "isIgnoringBatteryOptimizations" -> {
                 result.success(isIgnoringBatteryOptimizations())
@@ -134,11 +155,37 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
                 result.success(true)
             }
             "hasUsageStatsPermission" -> {
-                result.success(hasUsageStatsPermission())
+                result.success(UsageAccess.isGranted(context))
             }
             "openUsageStatsSettings" -> {
-                openUsageStatsSettings()
+                openAppSettingsPage(Settings.ACTION_USAGE_ACCESS_SETTINGS)
                 result.success(true)
+            }
+            "playVideo" -> {
+                val id = call.argument<String>("id") ?: ""
+                context.startActivity(
+                    Intent(context, VideoActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .putExtra(VideoActivity.EXTRA_ID, id)
+                        .putExtra(VideoActivity.EXTRA_IS_PLAYLIST, call.argument<Boolean>("isPlaylist") ?: false)
+                        .putExtra(VideoActivity.EXTRA_TITLE, call.argument<String>("title") ?: "")
+                )
+                result.success(true)
+            }
+            "takeSharedText" -> {
+                result.success((activity as? MainActivity)?.takeSharedText())
+            }
+            "openUrl" -> {
+                val url = Uri.parse(call.argument<String>("url") ?: "")
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    result.success(true)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+            "getAppVersion" -> {
+                result.success(context.packageManager.getPackageInfo(context.packageName, 0).versionName)
             }
             // Screen Pinning (Lock Task Mode)
             "startScreenPinning", "startLockTask" -> {
@@ -187,34 +234,25 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
         }
     }
 
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        if (RefocusAccessibilityService.isServiceRunning) return true
-
-        val expectedServiceName = "${context.packageName}/${RefocusAccessibilityService::class.java.canonicalName}"
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-
-        val colonSplitter = TextUtils.SimpleStringSplitter(':')
-        colonSplitter.setString(enabledServices)
-
-        while (colonSplitter.hasNext()) {
-            val componentName = colonSplitter.next()
-            if (componentName.equals(expectedServiceName, ignoreCase = true) ||
-                componentName.contains(RefocusAccessibilityService::class.java.simpleName)
-            ) {
-                return true
-            }
+    /** Opens a per-app permission page, or the full list on phones that reject the package link. */
+    private fun openAppSettingsPage(action: String) {
+        val forThisApp = Intent(action, Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(forThisApp)
+        } catch (_: Exception) {
+            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        return false
     }
 
-    private fun openAccessibilitySettings() {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activity != null) {
+            ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS
+            )
         }
-        context.startActivity(intent)
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {
@@ -253,25 +291,6 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
         }
     }
 
-    private fun hasUsageStatsPermission(): Boolean {
-        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appOps.unsafeCheckOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                Process.myUid(),
-                context.packageName
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            appOps.checkOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                Process.myUid(),
-                context.packageName
-            )
-        }
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
-
     private fun isNotificationListenerEnabled(): Boolean {
         if (RefocusNotificationListener.isListenerConnected) return true
         val enabledListeners = Settings.Secure.getString(
@@ -290,13 +309,6 @@ class RefocusNativeBridge(private val context: Context, private val activity: Ac
         } else {
             Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
         }.apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
-    }
-
-    private fun openUsageStatsSettings() {
-        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)

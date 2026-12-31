@@ -6,39 +6,75 @@ import '../models/installed_app.dart';
 class NativeBridgeService {
   static const MethodChannel _channel = MethodChannel(AppConstants.bridgeChannel);
 
-  Future<bool> isAccessibilityEnabled() async {
+  /// Whether Refocus may bring its block screen to the front ("Display over other apps").
+  Future<bool> canShowBlockScreen() async {
     try {
-      final bool? result = await _channel.invokeMethod<bool>('isAccessibilityEnabled');
-      return result ?? false;
+      return await _channel.invokeMethod<bool>('canShowBlockScreen') ?? false;
     } catch (_) {
       return false;
     }
   }
 
-  Future<void> openAccessibilitySettings() async {
+  Future<void> openBlockScreenSettings() async {
     try {
-      await _channel.invokeMethod('openAccessibilitySettings');
+      await _channel.invokeMethod('openBlockScreenSettings');
     } catch (_) {}
+  }
+
+  Future<void> requestNotificationPermission() async {
+    try {
+      await _channel.invokeMethod('requestNotificationPermission');
+    } catch (_) {}
+  }
+
+  /// What happened in the current or most recent session.
+  Future<({int blockedAttempts, int unprotectedSeconds})> getSessionStats() async {
+    try {
+      final stats = await _channel.invokeMethod<Map<dynamic, dynamic>>('getSessionStats');
+      return (
+        blockedAttempts: stats?['blockedAttempts'] as int? ?? 0,
+        unprotectedSeconds: stats?['unprotectedSeconds'] as int? ?? 0,
+      );
+    } catch (_) {
+      return (blockedAttempts: 0, unprotectedSeconds: 0);
+    }
+  }
+
+  Future<void> playVideo({required String id, required bool isPlaylist, required String title}) async {
+    try {
+      await _channel.invokeMethod('playVideo', {'id': id, 'isPlaylist': isPlaylist, 'title': title});
+    } catch (_) {}
+  }
+
+  /// Text shared to Refocus from another app. Returned once, then cleared.
+  Future<String?> takeSharedText() async {
+    try {
+      return await _channel.invokeMethod<String>('takeSharedText');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> openUrl(String url) async {
+    try {
+      return await _channel.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String> getAppVersion() async {
+    try {
+      return await _channel.invokeMethod<String>('getAppVersion') ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<List<InstalledApp>> getInstalledApps() async {
     try {
       final List<dynamic>? rawList = await _channel.invokeMethod<List<dynamic>>('getInstalledApps');
       if (rawList == null) return [];
-
-      debugPrint('=== Dart AppIconDiag: Received ${rawList.length} apps from native MethodChannel ===');
-      for (final item in rawList) {
-        if (item is Map) {
-          final pkg = item['packageName'];
-          final name = item['appName'];
-          final rawBytes = item['iconBytes'];
-          final typeStr = rawBytes == null ? 'null' : rawBytes.runtimeType.toString();
-          final len = rawBytes is Uint8List
-              ? rawBytes.length
-              : (rawBytes is List ? rawBytes.length : (rawBytes != null ? 'unknown' : 'null'));
-          debugPrint('Dart AppIconDiag: $pkg ($name) -> iconBytes type: $typeStr, length: $len');
-        }
-      }
 
       return rawList
           .whereType<Map<dynamic, dynamic>>()

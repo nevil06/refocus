@@ -16,28 +16,27 @@
 
 ##  Features
 
-### Track Your Focus & Analytics
-- **Interactive 7-Day Focus Graph**: Real-time weekly bar charts (Mon to Sun) tracking focused minutes against daily goals.
-- **Focus Mastery Score (0 to 100)**: Visual arc gauge measuring study consistency, streak retention, and session completion rate.
-- **Peak Performance Window**: Hourly distribution analysis across Morning, Afternoon, Evening, and Night.
-- **Distraction Shield Metrics**: Track blocked distracting apps and completed vs interrupted sessions.
+### Sessions
+- Any length from 5 minutes to 12 hours, with quick switches for YouTube, social apps, streaming and games.
+- Three ways to handle stopping early: **Easy** (one confirmation), **Firm** (wait 5 seconds and type STOP) and **Locked** (no breaks, and an emergency exit that takes a minute).
+- Before a session starts, one screen says what is blocked, when it ends and how to leave.
+- The end time survives restarts and changes to the phone's clock.
 
-### Resilient Native App Blocker
-- **Instant Intervention**: When a user attempts to open a blocked app, `RefocusAccessibilityService` triggers within milliseconds, launching `BlockActivity` immediately to intercept the launch.
-- **Smart Notification Shield**: `RefocusNotificationListener` automatically detects alerts originating from blacklisted apps and mutes them silently while in an active session.
-- **Zero-Bypass Native Home**: Tapping "Return to Focus" routes directly back to Refocus with cleared backstacks.
+### Blocking
+- `FocusBlockerService` notices a blocked app within about half a second through Usage Access and shows the block screen. No accessibility service is used, because payment apps such as Google Pay refuse to work while one is on.
+- Payment, banking, phone, SMS, clock, launcher, keyboard and system apps can never be blocked or muted (`EssentialApps.kt`).
+- If Usage Access is turned off during a session, the timer keeps running, Refocus asks for it back, and that time does not count as focus.
+- Notifications from blocked apps are muted during a session (optional).
+- Screen pinning is optional. Android's own unpin gesture always works.
+- Refocus never prevents uninstalling. It only reminds you how much time is left.
 
-###  Screen Pinning (Locked Focus)
-- **Home & Recents Restricted**: Disables the home button, recents overview, and status bar pull-down to eliminate reflex phone checks.
-- **Safety Valve Intact**: Fully preserves Android's standard physical exit gesture (holding Back + Overview / swipe up & hold) to ensure emergency access at all times; gesture unpinning is gracefully logged as an interrupted session.
-- **Automatic Release**: Automatically unpins the device upon natural session completion.
+### Study videos
+- Save a lecture or playlist by pasting a link or sharing it from YouTube. It plays in YouTube's own player inside Refocus, without the feed or the Shorts tab, while the YouTube app is blocked.
+- Links to Shorts are refused.
 
-###  Timestamp-Based Focus Timer & 3-Tier Strict Mode
-- Calculates remaining time dynamically using timestamps (`plannedEndTime - currentTimeMillis()`), eliminating timer drift when the screen is locked or the device sleeps.
-- **3 Strictness Tiers**:
-  - **Off (Normal Mode)**: Standard session with immediate cancellation option.
-  - **Friction (Mindful Delay)**: Requires typing a random 6-digit confirmation PIN with a 10-second cool-down penalty to cancel early.
-  - **Locked (Strict Commitment)**: "Give Up" button is completely disabled. Session cannot be abandoned prematurely.
+### Stats
+- Focus for the last seven days against your daily goal, streak, finished sessions, blocked opens and the time of day you focus most.
+- Everything is calculated and stored on the phone.
 
 ---
 
@@ -51,13 +50,13 @@
   (Riverpod + SQLite)               │
                     ┌───────────────┼────────────────────────┐
                     ▼               ▼                        ▼
-              Accessibility    Notification             Foreground
-                 Service         Listener                 Service
-           (Event Interceptor) (Mute Alerts)           (Status Notif)
-                    │                                        │
-                    ▼                                        ▼
-              Block Controller                         Screen Pinning
-                    │                                 (Lock Task Mode)
+               Foreground     Notification             Screen Pinning
+                 Service        Listener              (Lock Task Mode)
+              (Usage Access)  (Mute Alerts)
+                    │
+                    ▼
+              Block Controller
+                    │
                     ▼
               BlockActivity
              (Native Screen)
@@ -68,7 +67,7 @@
 | **Frontend Framework** | **Flutter 3.x** | Navigation, UI screens, reactive state management |
 | **State Management** | **Flutter Riverpod** | Reactive, compile-time safe state architecture |
 | **Local Storage** | **SQLite (sqflite)** | Local persistence of sessions, history, and streak stats |
-| **Native Android** | **Kotlin** | Accessibility service, notification listener, device admin, lock task mode, native overlay |
+| **Native Android** | **Kotlin** | Usage Access blocker service, notification listener, lock task mode, native block screen |
 | **Native Bridge** | **MethodChannel** | Type-safe communication between Flutter and Kotlin |
 
 ---
@@ -114,10 +113,12 @@
 
 | Permission | Reason |
 | :--- | :--- |
-| `BIND_ACCESSIBILITY_SERVICE` | Required to detect foreground package changes and trigger the blocking shield when a distracting app is launched. |
+| `PACKAGE_USAGE_STATS` (Usage Access) | Required. Tells Refocus which app is open during a session. It cannot read the screen. |
+| `SYSTEM_ALERT_WINDOW` (Display over other apps) | Optional. Lets the block screen come to the front. Refocus never draws overlay windows. Without it, blocked apps trigger a notification. |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` | Intercepts and mutes notifications and banner alerts from user-selected blocked apps during focus. |
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the focus session countdown alive in the background and presents an ongoing status notification. |
 | `RECEIVE_BOOT_COMPLETED` | Restores active focus sessions if the device reboots during a session. |
+| `INTERNET` | Loads study videos and their titles from YouTube, and sends anonymous usage counts. Blocking works offline. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Prevents OEM aggressive battery managers from killing the blocker when idle. |
 
 ---

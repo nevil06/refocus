@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/models/focus_session.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/services/native_bridge_service.dart';
 
 class FocusSessionState {
   final FocusSessionModel? activeSession;
@@ -49,8 +51,8 @@ final focusSessionProvider =
 });
 
 class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
-  final dynamic _nativeBridge;
-  final dynamic _database;
+  final NativeBridgeService _nativeBridge;
+  final AppDatabase _database;
   static const _uuid = Uuid();
 
   FocusSessionNotifier(this._nativeBridge, this._database)
@@ -58,7 +60,9 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
     recoverSession();
   }
 
+  /// Reads the session back from Android, which keeps the authoritative end time.
   Future<void> recoverSession() async {
+    if (_isProcessing) return;
     state = state.copyWith(isLoading: true);
     try {
       final nativeSessionData = await _nativeBridge.getActiveSessionState();
@@ -106,11 +110,30 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
       final dbActiveSession = await _database.getActiveSession();
       if (dbActiveSession != null) {
         if (!dbActiveSession.isExpired) {
-          final inLock = await _nativeBridge.isInLockTaskMode();
-          state = state.copyWith(activeSession: dbActiveSession, isLoading: false, isScreenPinned: inLock);
-          return;
+          // Android no longer has this session, so nothing is blocked. Don't show it as running.
+          await _database.updateSessionStatus(dbActiveSession.id, SessionStatus.interrupted);
         } else {
-          await _database.updateSessionStatus(dbActiveSession.id, SessionStatus.completed);
+          final stats = await _nativeBridge.getSessionStats();
+          await _database.updateSessionStatus(
+            dbActiveSession.id,
+            SessionStatus.completed,
+            completedAt: dbActiveSession.plannedEndTime,
+            blockedAttempts: stats.blockedAttempts,
+            unprotectedSeconds: stats.unprotectedSeconds,
+          );
+          await _nativeBridge.stopScreenPinning();
+          state = state.copyWith(
+            isLoading: false,
+            clearActiveSession: true,
+            isScreenPinned: false,
+            lastCompletedSession: dbActiveSession.copyWith(
+              status: SessionStatus.completed,
+              completedAt: dbActiveSession.plannedEndTime,
+              blockedAttempts: stats.blockedAttempts,
+              unprotectedSeconds: stats.unprotectedSeconds,
+            ),
+          );
+          return;
         }
       }
 
@@ -129,6 +152,8 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
     String? label,
     bool isScreenPinning = false,
   }) async {
+    if (state.isSessionActive || _isProcessing) return false;
+    _isProcessing = true;
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     final resolvedStrictMode = strictModeType ??
@@ -155,7 +180,7 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
       // 1. Persist to local SQLite DB
       await _database.insertSession(session);
 
-      // 2. Start Kotlin native foreground service & accessibility blocker
+      // 2. Start Kotlin native foreground service that blocks apps
       final nativeStarted = await _nativeBridge.startBlocking(
         sessionId: sessionId,
         startTime: now,
@@ -168,18 +193,18 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
       );
 
       if (!nativeStarted) {
+        // Without this the saved row would come back as a running session that blocks nothing.
+        await _database.updateSessionStatus(sessionId, SessionStatus.cancelled);
         throw Exception("Failed to start native blocker service.");
       }
 
       // 3. Optional Screen Pinning
-      if (isScreenPinning) {
-        await _nativeBridge.startScreenPinning();
-      }
+      final pinned = isScreenPinning && await _nativeBridge.startScreenPinning();
 
       state = state.copyWith(
         activeSession: session,
         isLoading: false,
-        isScreenPinned: isScreenPinning,
+        isScreenPinned: pinned,
       );
       return true;
     } catch (e) {
@@ -188,10 +213,22 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
         errorMessage: "Error starting session: ${e.toString()}",
       );
       return false;
+    } finally {
+      _isProcessing = false;
     }
   }
 
   bool _isProcessing = false;
+
+  Future<void> pinScreen() async {
+    final pinned = await _nativeBridge.startScreenPinning();
+    state = state.copyWith(isScreenPinned: pinned);
+  }
+
+  Future<void> refreshPinned() async {
+    final pinned = await _nativeBridge.isInLockTaskMode();
+    if (pinned != state.isScreenPinned) state = state.copyWith(isScreenPinned: pinned);
+  }
 
   Future<void> stopSession({required bool isInterrupted}) async {
     final current = state.activeSession;
@@ -200,10 +237,17 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
 
     state = state.copyWith(isLoading: true);
     try {
+      final stats = await _nativeBridge.getSessionStats();
       await _nativeBridge.stopBlocking();
       await _nativeBridge.stopScreenPinning();
       final finalStatus = isInterrupted ? SessionStatus.interrupted : SessionStatus.cancelled;
-      await _database.updateSessionStatus(current.id, finalStatus);
+      await _database.updateSessionStatus(
+        current.id,
+        finalStatus,
+        completedAt: DateTime.now(),
+        blockedAttempts: stats.blockedAttempts,
+        unprotectedSeconds: stats.unprotectedSeconds,
+      );
       state = state.copyWith(
         isLoading: false,
         clearActiveSession: true,
@@ -224,10 +268,36 @@ class FocusSessionNotifier extends StateNotifier<FocusSessionState> {
 
     state = state.copyWith(isLoading: true);
     try {
+      // If the phone's clock was moved forward, Android has moved the end time along with it.
+      final native = await _nativeBridge.getActiveSessionState();
+      final endMs = native?['endTime'] as int? ?? 0;
+      if (endMs - DateTime.now().millisecondsSinceEpoch > 2000) {
+        state = state.copyWith(
+          isLoading: false,
+          activeSession: current.copyWith(
+            startTime: DateTime.fromMillisecondsSinceEpoch(native!['startTime'] as int),
+            plannedEndTime: DateTime.fromMillisecondsSinceEpoch(endMs),
+          ),
+        );
+        return;
+      }
+
+      final stats = await _nativeBridge.getSessionStats();
       await _nativeBridge.stopBlocking();
       await _nativeBridge.stopScreenPinning();
-      final completedSession = current.copyWith(status: SessionStatus.completed, completedAt: DateTime.now());
-      await _database.updateSessionStatus(current.id, SessionStatus.completed, completedAt: DateTime.now());
+      final completedSession = current.copyWith(
+        status: SessionStatus.completed,
+        completedAt: DateTime.now(),
+        blockedAttempts: stats.blockedAttempts,
+        unprotectedSeconds: stats.unprotectedSeconds,
+      );
+      await _database.updateSessionStatus(
+        current.id,
+        SessionStatus.completed,
+        completedAt: completedSession.completedAt,
+        blockedAttempts: stats.blockedAttempts,
+        unprotectedSeconds: stats.unprotectedSeconds,
+      );
       state = state.copyWith(
         isLoading: false,
         clearActiveSession: true,

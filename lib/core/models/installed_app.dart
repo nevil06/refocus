@@ -8,12 +8,16 @@ class InstalledApp {
   final Uint8List? iconBytes;
   final bool isSelected;
 
+  /// youtube, social, streaming, games or other.
+  final String group;
+
   InstalledApp({
     required this.appName,
     required this.packageName,
     this.iconBase64 = '',
     this.iconBytes,
     this.isSelected = false,
+    this.group = 'other',
   });
 
   InstalledApp copyWith({
@@ -29,6 +33,7 @@ class InstalledApp {
       iconBase64: iconBase64 ?? this.iconBase64,
       iconBytes: iconBytes ?? this.iconBytes,
       isSelected: isSelected ?? this.isSelected,
+      group: group,
     );
   }
 
@@ -68,6 +73,7 @@ class InstalledApp {
       iconBase64: b64,
       iconBytes: parsedBytes,
       isSelected: isSelected,
+      group: map['group'] as String? ?? 'other',
     );
   }
 

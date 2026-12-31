@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/focus_session.dart';
+import '../models/study_video.dart';
 
 class AppDatabase {
   static final AppDatabase instance = AppDatabase._init();
@@ -21,8 +22,9 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
   }
 
@@ -38,7 +40,9 @@ class AppDatabase {
         created_at INTEGER NOT NULL,
         completed_at INTEGER,
         blocked_apps_json TEXT NOT NULL,
-        label TEXT
+        label TEXT,
+        blocked_attempts INTEGER NOT NULL DEFAULT 0,
+        unprotected_seconds INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -50,6 +54,47 @@ class AppDatabase {
         added_at INTEGER NOT NULL
       )
     ''');
+    await _createVideoTable(db);
+  }
+
+  Future<void> _createVideoTable(DatabaseExecutor db) => db.execute('''
+      CREATE TABLE study_videos (
+        id TEXT PRIMARY KEY,
+        is_playlist INTEGER NOT NULL DEFAULT 0,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL DEFAULT '',
+        added_at INTEGER NOT NULL
+      )
+    ''');
+
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE focus_sessions ADD COLUMN blocked_attempts INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE focus_sessions ADD COLUMN unprotected_seconds INTEGER NOT NULL DEFAULT 0');
+      await _createVideoTable(db);
+    }
+  }
+
+  // Study videos
+  Future<List<StudyVideo>> getStudyVideos() async {
+    final db = await database;
+    final rows = await db.query('study_videos', orderBy: 'added_at DESC');
+    return rows.map(StudyVideo.fromMap).toList();
+  }
+
+  Future<void> saveStudyVideo(StudyVideo video) async {
+    final db = await database;
+    await db.insert('study_videos', video.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteStudyVideo(String id) async {
+    final db = await database;
+    await db.delete('study_videos', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> clearHistory() async {
+    final db = await database;
+    await db.delete('focus_sessions', where: 'status != ?', whereArgs: ['active']);
   }
 
   // Focus Session Operations
@@ -68,12 +113,15 @@ class AppDatabase {
         'completed_at': session.completedAt?.millisecondsSinceEpoch,
         'blocked_apps_json': jsonEncode(session.blockedApps),
         'label': session.label,
+        'blocked_attempts': session.blockedAttempts,
+        'unprotected_seconds': session.unprotectedSeconds,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
-  Future<void> updateSessionStatus(String id, SessionStatus status, {DateTime? completedAt}) async {
+  Future<void> updateSessionStatus(String id, SessionStatus status,
+      {DateTime? completedAt, int? blockedAttempts, int? unprotectedSeconds}) async {
     final db = await database;
     final endedAt = completedAt ?? (status == SessionStatus.completed ? DateTime.now() : null);
     await db.update(
@@ -81,6 +129,8 @@ class AppDatabase {
       {
         'status': status.name,
         'completed_at': endedAt?.millisecondsSinceEpoch,
+        'blocked_attempts': ?blockedAttempts,
+        'unprotected_seconds': ?unprotectedSeconds,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -110,68 +160,7 @@ class AppDatabase {
     return results.map(_mapSession).toList();
   }
 
-  Future<List<FocusSessionModel>> getCompletedSessionsToday() async {
-    final db = await database;
-    final now = DateTime.now();
-    final startOfDay = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
-    final endOfDay = startOfDay + 86400000;
-
-    final results = await db.query(
-      'focus_sessions',
-      where: 'status = ? AND start_time >= ? AND start_time < ?',
-      whereArgs: ['completed', startOfDay, endOfDay],
-      orderBy: 'start_time DESC',
-    );
-    return results.map(_mapSession).toList();
-  }
-
-  Future<int> getTodayTotalFocusMinutes() async {
-    final sessions = await getCompletedSessionsToday();
-    var totalSeconds = 0;
-    for (final s in sessions) {
-      totalSeconds += s.durationSeconds;
-    }
-    return totalSeconds ~/ 60;
-  }
-
-  Future<int> calculateCurrentStreakDays() async {
-    final sessions = await getAllSessions();
-    final completedSessions = sessions.where((s) => s.status == SessionStatus.completed).toList();
-    if (completedSessions.isEmpty) return 0;
-
-    final datesWithCompleted = <DateTime>{};
-    for (final s in completedSessions) {
-      final d = DateTime(s.startTime.year, s.startTime.month, s.startTime.day);
-      datesWithCompleted.add(d);
-    }
-
-    final now = DateTime.now();
-    var checkDate = DateTime(now.year, now.month, now.day);
-    var streak = 0;
-
-    // Check if user completed something today or yesterday
-    if (!datesWithCompleted.contains(checkDate)) {
-      // Check yesterday
-      checkDate = checkDate.subtract(const Duration(days: 1));
-      if (!datesWithCompleted.contains(checkDate)) {
-        return 0;
-      }
-    }
-
-    while (datesWithCompleted.contains(checkDate)) {
-      streak++;
-      checkDate = checkDate.subtract(const Duration(days: 1));
-    }
-
-    return streak;
-  }
-
   // Blocked Apps Operations
-  Future<List<Map<String, dynamic>>> getBlockedApps() async {
-    final db = await database;
-    return await db.query('blocked_apps', orderBy: 'app_name ASC');
-  }
-
   Future<List<String>> getSelectedBlockedPackageNames() async {
     final db = await database;
     final results = await db.query(
@@ -194,15 +183,6 @@ class AppDatabase {
         'added_at': DateTime.now().millisecondsSinceEpoch,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  Future<void> removeBlockedApp(String packageName) async {
-    final db = await database;
-    await db.delete(
-      'blocked_apps',
-      where: 'package_name = ?',
-      whereArgs: [packageName],
     );
   }
 
@@ -231,6 +211,8 @@ class AppDatabase {
           : null,
       blockedApps: packages,
       label: map['label'] as String?,
+      blockedAttempts: map['blocked_attempts'] as int? ?? 0,
+      unprotectedSeconds: map['unprotected_seconds'] as int? ?? 0,
     );
   }
 }

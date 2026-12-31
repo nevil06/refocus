@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../app/theme.dart';
-import '../../../core/constants/app_constants.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/utils/time_utils.dart';
 import '../../../core/widgets/refocus_components.dart';
-import '../../home/providers/home_provider.dart';
-import '../../history/providers/history_provider.dart';
+import '../../home/screens/home_shell.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
-import '../../wellbeing/providers/wellbeing_provider.dart';
+import '../../stats/stats.dart';
 import '../providers/focus_session_provider.dart';
 
 class SessionCompleteScreen extends ConsumerWidget {
@@ -16,141 +15,71 @@ class SessionCompleteScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sessionState = ref.watch(focusSessionProvider);
-    final session = sessionState.lastCompletedSession;
-    final savedName = ref.watch(userNameProvider);
-    final userName = savedName.isNotEmpty ? savedName : AppConstants.defaultUserName;
-
-    final durationMins = session != null ? (session.durationSeconds ~/ 60) : 25;
-    final subjectName = session?.label?.isNotEmpty == true ? session!.label! : 'Deep Focus';
-    final blockedCount = session?.blockedApps.length ?? 0;
+    final c = context.colors;
+    final session = ref.watch(focusSessionProvider).lastCompletedSession;
+    final stats = ref.watch(statsProvider).valueOrNull;
+    final goal = ref.watch(dailyGoalProvider);
+    final name = ref.watch(userNameProvider);
+    final focused = TimeUtils.formatDurationMinutes(((session?.focusedSeconds ?? 0) / 60).round());
+    final blocked = session?.blockedAttempts ?? 0;
+    final unprotectedMinutes = ((session?.unprotectedSeconds ?? 0) / 60).round();
+    final onSand = context.text.bodyLarge!.copyWith(color: c.onSand);
 
     return Scaffold(
+      backgroundColor: c.sand,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+          padding: const EdgeInsets.all(24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Spacer(flex: 2),
-
-              // Glowing Celebration Icon ✦
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.16),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withOpacity(0.4),
-                    width: 2,
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name.isEmpty ? 'You stayed with it for' : '$name, you stayed with it for',
+                            style: context.text.titleLarge!.copyWith(color: c.onSand),
+                          ),
+                          FittedBox(
+                            child: Text(focused, style: context.text.displayLarge!.copyWith(color: c.onSand)),
+                          ),
+                          const SizedBox(height: 20),
+                          if (session?.label?.isNotEmpty == true) Text(session!.label!, style: onSand),
+                          Text(
+                            blocked == 0
+                                ? 'You never opened a blocked app.'
+                                : 'You opened a blocked app $blocked ${blocked == 1 ? 'time' : 'times'} and came back.',
+                            style: onSand,
+                          ),
+                          if (unprotectedMinutes > 0)
+                            Text(
+                              'Blocking was off for ${TimeUtils.formatDurationMinutes(unprotectedMinutes)}, which is left out.',
+                              style: onSand,
+                            ),
+                          if (stats != null)
+                            Text(
+                              'Today: ${TimeUtils.formatDurationMinutes(stats.todayMinutes)} of your '
+                              '${TimeUtils.formatDurationMinutes(goal)} goal.',
+                              style: onSand,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withOpacity(0.35),
-                      blurRadius: 28,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-                child: const Center(
-                  child: Text(
-                    '✦',
-                    style: TextStyle(
-                      color: AppColors.primaryLight,
-                      fontSize: 48,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
                 ),
               ),
-              const SizedBox(height: 28),
-
-              // Title
-              Text(
-                'Focus Complete!',
-                style: GoogleFonts.outfit(
-                  color: AppColors.textPrimary,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Great job, $userName.',
-                style: GoogleFonts.inter(
-                  color: AppColors.secondary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 28),
-
-              // Summary Card
-              RefocusCard(
-                tonalElevation: 2,
-                borderRadius: AppRadius.large,
-                padding: const EdgeInsets.all(20),
-                gradient: AppGradients.cardGradient,
-                hasGlow: true,
-                child: Column(
-                  children: [
-                    _MetricRow(
-                      icon: Icons.timer_outlined,
-                      iconColor: AppColors.primary,
-                      title: 'Duration',
-                      value: '$durationMins minutes',
-                    ),
-                    const Divider(height: 24),
-                    _MetricRow(
-                      icon: Icons.menu_book_rounded,
-                      iconColor: AppColors.accentCyan,
-                      title: 'Subject',
-                      value: subjectName,
-                    ),
-                    const Divider(height: 24),
-                    _MetricRow(
-                      icon: Icons.shield_rounded,
-                      iconColor: AppColors.secondary,
-                      title: 'Shielded Apps',
-                      value: '$blockedCount blocked',
-                    ),
-                  ],
-                ),
-              ),
-
-              // Protection Released Note
-
-
-              const Spacer(flex: 3),
-
-              // Action Buttons
+              RefocusButton(text: 'Done', onPressed: () => context.go('/home')),
+              const SizedBox(height: 10),
               RefocusButton(
-                text: 'View Statistics',
-                icon: Icons.insights_rounded,
-                variant: RefocusButtonVariant.secondary,
+                text: 'See my week',
+                variant: RefocusButtonVariant.quiet,
                 onPressed: () {
-                  _refreshProviders(ref);
-                  context.go('/wellbeing');
-                },
-              ),
-              const SizedBox(height: 12),
-              RefocusButton(
-                text: 'Start Another Session',
-                icon: Icons.play_arrow_rounded,
-                variant: RefocusButtonVariant.primary,
-                onPressed: () {
-                  _refreshProviders(ref);
-                  context.go('/focus/setup');
-                },
-              ),
-              const SizedBox(height: 8),
-              RefocusButton(
-                text: 'Done & Return Home',
-                variant: RefocusButtonVariant.ghost,
-                onPressed: () {
-                  _refreshProviders(ref);
+                  ref.read(homeTabProvider.notifier).state = HomeTab.stats;
                   context.go('/home');
                 },
               ),
@@ -158,60 +87,6 @@ class SessionCompleteScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-
-  void _refreshProviders(WidgetRef ref) {
-    ref.invalidate(wellbeingSummaryProvider);
-    ref.invalidate(homeStatsProvider);
-    ref.invalidate(historyProvider);
-  }
-}
-
-class _MetricRow extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String value;
-
-  const _MetricRow({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: iconColor.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(AppRadius.small),
-          ),
-          child: Icon(icon, color: iconColor, size: 18),
-        ),
-        const SizedBox(width: 14),
-        Text(
-          title,
-          style: GoogleFonts.inter(
-            color: AppColors.textSecondary,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: GoogleFonts.inter(
-            color: AppColors.textPrimary,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
     );
   }
 }

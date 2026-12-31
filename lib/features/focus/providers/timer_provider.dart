@@ -26,6 +26,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
   final Ref _ref;
   Timer? _timer;
   bool _hasTriggeredCompletion = false;
+  DateTime _lastTick = DateTime.now();
+  final _sinceLastTick = Stopwatch()..start();
+  int _ticks = 0;
 
   TimerNotifier(this._activeSession, this._ref)
       : super(TimerState(
@@ -43,9 +46,27 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _tick(); // initial calculation
     if (!_hasTriggeredCompletion) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_clockJumped()) {
+          // Android moved the session's end along with the clock, so read it again before showing time.
+          _ref.read(focusSessionProvider.notifier).recoverSession();
+          return;
+        }
+        // Unpinning doesn't leave the app, so nothing else would notice it.
+        final sessions = _ref.read(focusSessionProvider);
+        if (++_ticks % 3 == 0 && sessions.isScreenPinned) {
+          _ref.read(focusSessionProvider.notifier).refreshPinned();
+        }
         _tick();
       });
     }
+  }
+
+  bool _clockJumped() {
+    final now = DateTime.now();
+    final drift = now.difference(_lastTick) - _sinceLastTick.elapsed;
+    _lastTick = now;
+    _sinceLastTick.reset();
+    return drift.inSeconds.abs() > 30;
   }
 
   void _tick() {

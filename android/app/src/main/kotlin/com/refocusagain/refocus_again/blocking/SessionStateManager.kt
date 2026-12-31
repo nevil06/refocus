@@ -2,6 +2,8 @@ package com.refocusagain.refocus_again.blocking
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
+import android.provider.Settings
 import org.json.JSONArray
 
 object SessionStateManager {
@@ -15,6 +17,15 @@ object SessionStateManager {
     private const val KEY_STRICT_MODE_TYPE = "refocus_strict_mode_type"
     private const val KEY_IS_ACTIVE = "refocus_is_active"
     private const val KEY_SESSION_LABEL = "refocus_session_label"
+
+    private const val KEY_ATTEMPTS = "refocus_blocked_attempts"
+    private const val KEY_BREAKS_USED = "refocus_breaks_used"
+    private const val KEY_BREAK_PACKAGE = "refocus_break_package"
+    private const val KEY_BREAK_UNTIL = "refocus_break_until"
+    private const val KEY_UNPROTECTED_MS = "refocus_unprotected_ms"
+    private const val KEY_ANCHOR_WALL = "refocus_anchor_wall"
+    private const val KEY_ANCHOR_ELAPSED = "refocus_anchor_elapsed"
+    private const val KEY_ANCHOR_BOOT = "refocus_anchor_boot"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -42,8 +53,53 @@ object SessionStateManager {
             putInt(KEY_STRICT_MODE_TYPE, strictModeType)
             putBoolean(KEY_IS_ACTIVE, true)
             putString(KEY_SESSION_LABEL, label ?: "")
+            putInt(KEY_ATTEMPTS, 0)
+            putInt(KEY_BREAKS_USED, 0)
+            putLong(KEY_UNPROTECTED_MS, 0L)
+            remove(KEY_BREAK_PACKAGE)
+            remove(KEY_BREAK_UNTIL)
+            putAnchor(context)
             apply()
         }
+    }
+
+    private fun bootCount(context: Context): Int =
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+    private fun SharedPreferences.Editor.putAnchor(context: Context): SharedPreferences.Editor = this
+        .putLong(KEY_ANCHOR_WALL, System.currentTimeMillis())
+        .putLong(KEY_ANCHOR_ELAPSED, SystemClock.elapsedRealtime())
+        .putInt(KEY_ANCHOR_BOOT, bootCount(context))
+
+    /** Moves the session along with the phone's clock, so changing the clock cannot end it early. */
+    @Synchronized
+    private fun followClockChanges(context: Context) {
+        val prefs = getPrefs(context)
+        if (prefs.getInt(KEY_ANCHOR_BOOT, -1) != bootCount(context)) {
+            // The monotonic clock restarted with the phone, so begin measuring again from here.
+            prefs.edit().putAnchor(context).apply()
+            return
+        }
+        val drift = SessionClock.drift(
+            prefs.getLong(KEY_ANCHOR_WALL, 0L),
+            prefs.getLong(KEY_ANCHOR_ELAPSED, 0L),
+            System.currentTimeMillis(),
+            SystemClock.elapsedRealtime()
+        )
+        if (drift == 0L) return
+        prefs.edit()
+            .putLong(KEY_START_TIME, prefs.getLong(KEY_START_TIME, 0L) + drift)
+            .putLong(KEY_END_TIME, prefs.getLong(KEY_END_TIME, 0L) + drift)
+            .remove(KEY_BREAK_UNTIL)
+            .putAnchor(context)
+            .apply()
+    }
+
+    /** Time this session ran while nothing could be blocked. Kept after the session ends. */
+    fun getUnprotectedMillis(context: Context): Long = getPrefs(context).getLong(KEY_UNPROTECTED_MS, 0L)
+
+    fun setUnprotectedMillis(context: Context, millis: Long) {
+        getPrefs(context).edit().putLong(KEY_UNPROTECTED_MS, millis).apply()
     }
 
     fun clearSession(context: Context) {
@@ -56,6 +112,9 @@ object SessionStateManager {
             putBoolean(KEY_IS_STRICT, false)
             putInt(KEY_STRICT_MODE_TYPE, 0)
             putString(KEY_SESSION_LABEL, "")
+            remove(KEY_BREAK_PACKAGE)
+            remove(KEY_BREAK_UNTIL)
+            // The attempt count stays so the completion screen can show it.
             apply()
         }
     }
@@ -73,6 +132,7 @@ object SessionStateManager {
         val prefs = getPrefs(context)
         val isActive = prefs.getBoolean(KEY_IS_ACTIVE, false)
         if (!isActive) return false
+        followClockChanges(context)
 
         val endTime = prefs.getLong(KEY_END_TIME, 0L)
         val now = System.currentTimeMillis()
@@ -86,7 +146,7 @@ object SessionStateManager {
 
     fun getRemainingMillis(context: Context): Long {
         val prefs = getPrefs(context)
-        if (!prefs.getBoolean(KEY_IS_ACTIVE, false)) return 0L
+        if (!isSessionActive(context)) return 0L
         val endTime = prefs.getLong(KEY_END_TIME, 0L)
         val remaining = endTime - System.currentTimeMillis()
         return if (remaining > 0) remaining else 0L
@@ -118,6 +178,40 @@ object SessionStateManager {
         val blocked = getBlockedPackages(context)
         val cleanPkg = packageName.trim()
         return blocked.any { it.equals(cleanPkg, ignoreCase = true) }
+    }
+
+    fun recordBlockedAttempt(context: Context) {
+        val prefs = getPrefs(context)
+        prefs.edit().putInt(KEY_ATTEMPTS, prefs.getInt(KEY_ATTEMPTS, 0) + 1).apply()
+    }
+
+    /** Blocked opens in the current session, or in the last one if none is running. */
+    fun getBlockedAttempts(context: Context): Int = getPrefs(context).getInt(KEY_ATTEMPTS, 0)
+
+    fun getBreaksLeft(context: Context): Int = BreakPolicy.breaksLeft(
+        getStrictModeType(context),
+        getPrefs(context).getInt(KEY_BREAKS_USED, 0)
+    )
+
+    fun startBreak(context: Context, packageName: String): Boolean {
+        if (!isSessionActive(context) || getBreaksLeft(context) <= 0) return false
+        val prefs = getPrefs(context)
+        prefs.edit()
+            .putInt(KEY_BREAKS_USED, prefs.getInt(KEY_BREAKS_USED, 0) + 1)
+            .putString(KEY_BREAK_PACKAGE, packageName)
+            .putLong(KEY_BREAK_UNTIL, System.currentTimeMillis() + BreakPolicy.BREAK_DURATION_MS)
+            .apply()
+        return true
+    }
+
+    fun isOnBreak(context: Context, packageName: String): Boolean {
+        val prefs = getPrefs(context)
+        return BreakPolicy.isOnBreak(
+            packageName,
+            prefs.getString(KEY_BREAK_PACKAGE, null),
+            prefs.getLong(KEY_BREAK_UNTIL, 0L),
+            System.currentTimeMillis()
+        )
     }
 
     fun getActiveSessionData(context: Context): Map<String, Any?>? {
