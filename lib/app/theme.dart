@@ -1,484 +1,208 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 
-// =============================================================================
-// NEO-BRUTALISM SHAPE SYSTEM (Sharp, confident, 0-4px corners)
-// =============================================================================
-class AppRadius {
-  static const double none = 0.0;
-  static const double small = 2.0;       // Badges, micro tags
-  static const double medium = 3.0;      // Cards, list tiles, text fields
-  static const double large = 4.0;       // Containers, surface blocks
-  static const double extraLarge = 4.0;  // Dialogs & bottom sheets
-  static const double full = 4.0;        // Neo-brutalist replacement for pills (sharp 4px)
+/// Colours come from the hourglass in the Refocus logo: sand marks time, green marks actions.
+/// The session screen is always dark, whatever theme the phone uses.
+@immutable
+class RefocusColors extends ThemeExtension<RefocusColors> {
+  final Color background;
+  final Color surface;
+  final Color surfaceStrong;
+  final Color ink;
+  final Color muted;
+  final Color line;
+  final Color action;
+  final Color onAction;
+  final Color sand;
+  final Color sandText;
+  final Color onSand;
+  final Color danger;
+  final Color onDanger;
 
-  static const BorderRadius smallRadius = BorderRadius.all(Radius.circular(small));
-  static const BorderRadius mediumRadius = BorderRadius.all(Radius.circular(medium));
-  static const BorderRadius largeRadius = BorderRadius.all(Radius.circular(large));
-  static const BorderRadius extraLargeRadius = BorderRadius.all(Radius.circular(extraLarge));
-  static const BorderRadius fullRadius = BorderRadius.all(Radius.circular(full));
+  const RefocusColors({
+    required this.background,
+    required this.surface,
+    required this.surfaceStrong,
+    required this.ink,
+    required this.muted,
+    required this.line,
+    required this.action,
+    required this.onAction,
+    required this.sand,
+    required this.sandText,
+    required this.onSand,
+    required this.danger,
+    required this.onDanger,
+  });
+
+  static const day = RefocusColors(
+    background: Color(0xFFF2F4F0),
+    surface: Color(0xFFFFFFFF),
+    surfaceStrong: Color(0xFFE4E9E2),
+    ink: Color(0xFF16211E),
+    muted: Color(0xFF55635E),
+    line: Color(0xFFD3DAD3),
+    action: Color(0xFF1C5C52),
+    onAction: Color(0xFFFFFFFF),
+    sand: Color(0xFFE3A43B),
+    sandText: Color(0xFF7D5209),
+    onSand: Color(0xFF1D1606),
+    danger: Color(0xFFB3372B),
+    onDanger: Color(0xFFFFFFFF),
+  );
+
+  static const night = RefocusColors(
+    background: Color(0xFF101715),
+    surface: Color(0xFF19221F),
+    surfaceStrong: Color(0xFF24302C),
+    ink: Color(0xFFEDF2EE),
+    muted: Color(0xFF9DADA6),
+    line: Color(0xFF2F3C37),
+    action: Color(0xFF7CC7B6),
+    onAction: Color(0xFF0B2A24),
+    sand: Color(0xFFEDB450),
+    sandText: Color(0xFFEDB450),
+    onSand: Color(0xFF1D1606),
+    danger: Color(0xFFF08A7C),
+    onDanger: Color(0xFF3A0D07),
+  );
+
+  @override
+  RefocusColors copyWith() => this;
+
+  @override
+  RefocusColors lerp(RefocusColors? other, double t) => t < 0.5 || other == null ? this : other;
 }
 
-// =============================================================================
-// NEO-BRUTALISM BORDERS & STROKES (Thick, solid, high-contrast)
-// =============================================================================
-class AppBorders {
-  static const double thin = 1.5;
-  static const double normal = 2.0;
-  static const double standard = 2.0;
-  static const double thick = 3.0;
-
-  static const Border solidNormal = Border.fromBorderSide(BorderSide(color: AppColors.border, width: normal));
-  static const Border solidHighContrast = Border.fromBorderSide(BorderSide(color: Color(0xFF2E384D), width: normal));
-  static const Border solidBlack = Border.fromBorderSide(BorderSide(color: Color(0xFF000000), width: normal));
-  static const Border solidMint = Border.fromBorderSide(BorderSide(color: AppColors.neonMint, width: normal));
-  static const Border solidCyan = Border.fromBorderSide(BorderSide(color: AppColors.electricCyan, width: normal));
-  static const Border solidAmber = Border.fromBorderSide(BorderSide(color: AppColors.warmAmber, width: normal));
-  static const Border solidCoral = Border.fromBorderSide(BorderSide(color: AppColors.coralRed, width: normal));
+extension RefocusThemeContext on BuildContext {
+  RefocusColors get colors => Theme.of(this).extension<RefocusColors>()!;
+  TextTheme get text => Theme.of(this).textTheme;
 }
 
-// =============================================================================
-// COLOR PALETTE — OBSIDIAN BASE WITH BOLD SCLERA & SATURATED ACCENTS
-// =============================================================================
-class AppColors {
-  // Deep Obsidian & Dark Navy Backgrounds (Brand Identity)
-  static const Color deepObsidian = Color(0xFF090A0F);
-  static const Color background = Color(0xFF090A0F);
-  static const Color backgroundPrimary = Color(0xFF090A0F);
-  static const Color backgroundSecondary = Color(0xFF0E111A);
-
-  // Flat Solid Surface Containers (NO Frosted Glass / NO Blur)
-  static const Color surfaceContainerLowest = Color(0xFF090A0F); // Base canvas
-  static const Color surfaceContainerLow = Color(0xFF0E111A);    // Low tier
-  static const Color surfaceContainer = Color(0xFF12151E);       // Card fill
-  static const Color surface = Color(0xFF12151E);
-  static const Color surfaceGlass = Color(0xFF12151E);           // Flat fill replacement
-  static const Color surfaceContainerHigh = Color(0xFF1A1F2C);   // Elevated blocks
-  static const Color surfaceElevated = Color(0xFF1A1F2C);
-  static const Color surfaceContainerHighest = Color(0xFF222838);// Floating blocks
-  static const Color surfacePressed = Color(0xFF283044);
-  static const Color surfaceHover = Color(0xFF1E2434);
-
-  // Key Brand Accent Colors (Bold saturated blocks)
-  static const Color neonMint = Color(0xFF00E699);      // Primary Accent
-  static const Color emerald = Color(0xFF00E699);
-  static const Color accentMint = Color(0xFF00E699);
-  static const Color electricCyan = Color(0xFF38BDF8);   // Secondary Accent
-  static const Color cyan = Color(0xFF38BDF8);
-  static const Color accentCyan = Color(0xFF38BDF8);
-  static const Color royalIndigo = Color(0xFF818CF8);    // Tertiary Accent
-  static const Color indigo = Color(0xFF818CF8);
-  static const Color warmAmber = Color(0xFFFBBF24);      // Warning & Streak Flame
-  static const Color amber = Color(0xFFFBBF24);
-  static const Color coralRed = Color(0xFFF43F5E);       // Error & Locked Mode
-  static const Color danger = Color(0xFFF43F5E);
-  static const Color red = Color(0xFFF43F5E);
-  static const Color success = Color(0xFF00E699);
-
-  // Electric Violet / Purple
-  static const Color primary = Color(0xFF8B5CF6);
-  static const Color primaryDark = Color(0xFF7C3AED);
-  static const Color primaryLight = Color(0xFFA78BFA);
-  static const Color primaryGlow = Color(0xFF8B5CF6);
-  static const Color secondary = Color(0xFFC4B5FD);
-  static const Color accent = Color(0xFF6366F1);
-  static const Color accentLavender = Color(0xFFDDD6FE);
-  static const Color purple = Color(0xFF8B5CF6);
-
-  // Neo-Brutalism Solid Borders & Dividers
-  static const Color border = Color(0xFF2E384D);
-  static const Color borderPrimary = Color(0xFF2E384D);
-  static const Color borderLight = Color(0xFF3B4863);
-  static const Color borderGlow = Color(0xFF8B5CF6);
-  static const Color divider = Color(0xFF23293D);
-
-  // Shadows
-  static const Color shadowHard = Color(0xFF000000);
-  static const Color shadowColor = Color(0xFF000000);
-  static const Color warningGlow = Color(0xFFFBBF24);
-  static const Color dangerGlow = Color(0xFFF43F5E);
-  static const Color redGlow = Color(0xFFF43F5E);
-  static const Color successGlow = Color(0xFF00E699);
-  static const Color mintGlow = Color(0xFF00E699);
-  static const Color cyanGlow = Color(0xFF38BDF8);
-
-  // Text Hierarchies (High Contrast)
-  static const Color textPrimary = Color(0xFFF8FAFC);
-  static const Color textSecondary = Color(0xFF94A3B8);
-  static const Color textMuted = Color(0xFF64748B);
-}
-
-// =============================================================================
-// NEO-BRUTALISM FLAT GRADIENTS (Flat solid colors, no soft transitions)
-// =============================================================================
-class AppGradients {
-  static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF8B5CF6), Color(0xFF8B5CF6)],
-  );
-
-  static const LinearGradient mintGradient = LinearGradient(
-    colors: [Color(0xFF00E699), Color(0xFF00E699)],
-  );
-
-  static const LinearGradient cyanGradient = LinearGradient(
-    colors: [Color(0xFF38BDF8), Color(0xFF38BDF8)],
-  );
-
-  static const LinearGradient primaryGlowGradient = LinearGradient(
-    colors: [Color(0xFF8B5CF6), Color(0xFF8B5CF6)],
-  );
-
-  static const LinearGradient cardGradient = LinearGradient(
-    colors: [Color(0xFF161A26), Color(0xFF161A26)],
-  );
-
-  static const LinearGradient heroGradient = LinearGradient(
-    colors: [Color(0xFF161A26), Color(0xFF161A26)],
-  );
-
-  static const LinearGradient surfaceGlow = LinearGradient(
-    colors: [Color(0xFF12151E), Color(0xFF12151E)],
-  );
-
-  static const SweepGradient timerRingGradient = SweepGradient(
-    colors: [
-      Color(0xFF00E699),
-      Color(0xFF00E699),
-    ],
-  );
-}
-
-// =============================================================================
-// NEO-BRUTALISM HARD OFFSET SHADOWS (ZERO BLUR)
-// =============================================================================
-class AppShadows {
-  // Signature Neo-Brutalist Hard Offset Shadows
-  static const BoxShadow cardShadow = BoxShadow(
-    color: Color(0xFF000000),
-    offset: Offset(4, 4),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow elevatedShadow = BoxShadow(
-    color: Color(0xFF000000),
-    offset: Offset(5, 5),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow buttonShadow = BoxShadow(
-    color: Color(0xFF000000),
-    offset: Offset(3, 3),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow primaryGlow = BoxShadow(
-    color: AppColors.primary,
-    offset: Offset(3, 3),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow subtleGlow = BoxShadow(
-    color: Color(0xFF000000),
-    offset: Offset(2, 2),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow mintHardShadow = BoxShadow(
-    color: AppColors.neonMint,
-    offset: Offset(3, 3),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow cyanHardShadow = BoxShadow(
-    color: AppColors.electricCyan,
-    offset: Offset(3, 3),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow amberHardShadow = BoxShadow(
-    color: AppColors.warmAmber,
-    offset: Offset(3, 3),
-    blurRadius: 0,
-  );
-
-  static const BoxShadow dangerHardShadow = BoxShadow(
-    color: AppColors.coralRed,
-    offset: Offset(3, 3),
-    blurRadius: 0,
-  );
-}
-
-// =============================================================================
-// NEO-BRUTALISM THEME DEFINITION
-// =============================================================================
 class AppTheme {
-  static ThemeData get darkTheme {
-    final baseTextTheme = Typography.material2021().white;
+  static const radius = BorderRadius.all(Radius.circular(14));
 
-    const brutalColorScheme = ColorScheme.dark(
-      primary: AppColors.primary,
-      onPrimary: Colors.white,
-      primaryContainer: Color(0xFF4C1D95),
-      onPrimaryContainer: Color(0xFFDDD6FE),
-      secondary: AppColors.electricCyan,
-      onSecondary: Color(0xFF090A0F),
-      secondaryContainer: Color(0xFF0C3547),
-      onSecondaryContainer: Color(0xFFBAE6FD),
-      tertiary: AppColors.royalIndigo,
-      onTertiary: Color(0xFF090A0F),
-      tertiaryContainer: Color(0xFF2A2E5E),
-      onTertiaryContainer: Color(0xFFC7D2FE),
-      error: AppColors.coralRed,
-      onError: Colors.white,
-      errorContainer: Color(0xFF4C0B18),
-      onErrorContainer: Color(0xFFFECDD3),
-      surface: AppColors.surfaceContainer,
-      onSurface: AppColors.textPrimary,
-      surfaceContainerLowest: AppColors.surfaceContainerLowest,
-      surfaceContainerLow: AppColors.surfaceContainerLow,
-      surfaceContainer: AppColors.surfaceContainer,
-      surfaceContainerHigh: AppColors.surfaceContainerHigh,
-      surfaceContainerHighest: AppColors.surfaceContainerHighest,
-      outline: AppColors.border,
-      outlineVariant: AppColors.divider,
+  static ThemeData get light => _build(RefocusColors.day, Brightness.light);
+  static ThemeData get dark => _build(RefocusColors.night, Brightness.dark);
+
+  static SystemUiOverlayStyle overlayFor(Brightness brightness) {
+    final icons = brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: icons,
     );
+  }
+
+  static ThemeData _build(RefocusColors c, Brightness brightness) {
+    TextStyle style(double size, FontWeight weight, {double height = 1.35, Color? color, double spacing = 0}) =>
+        TextStyle(
+          fontFamily: 'Lexend',
+          fontSize: size,
+          fontWeight: weight,
+          height: height,
+          letterSpacing: spacing,
+          color: color ?? c.ink,
+        );
+
+    final text = TextTheme(
+      displayLarge: style(72, FontWeight.w500, height: 1, spacing: -2),
+      headlineLarge: style(30, FontWeight.w600, height: 1.15, spacing: -0.6),
+      headlineMedium: style(24, FontWeight.w600, height: 1.2, spacing: -0.4),
+      titleLarge: style(18, FontWeight.w600, height: 1.3),
+      titleMedium: style(16, FontWeight.w500, height: 1.3),
+      bodyLarge: style(16, FontWeight.w400, height: 1.45),
+      bodyMedium: style(14, FontWeight.w400, height: 1.45, color: c.muted),
+      bodySmall: style(13, FontWeight.w400, height: 1.4, color: c.muted),
+      labelLarge: style(16, FontWeight.w600, height: 1.2),
+      labelMedium: style(12, FontWeight.w500, height: 1.2),
+    );
+
+    final outline = OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: c.line));
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.deepObsidian,
-      colorScheme: brutalColorScheme,
-      // Chunky Neo-Brutalist Typography (heavy weights: 700/800/900)
-      textTheme: GoogleFonts.interTextTheme(baseTextTheme).copyWith(
-        displayLarge: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 40,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -0.5,
-          height: 1.1,
-        ),
-        displayMedium: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 32,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          height: 1.15,
-        ),
-        displaySmall: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 26,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.3,
-          height: 1.2,
-        ),
-        headlineLarge: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.2,
-        ),
-        headlineMedium: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
-        headlineSmall: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
-        titleLarge: GoogleFonts.inter(
-          color: AppColors.textPrimary,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0,
-        ),
-        titleMedium: GoogleFonts.inter(
-          color: AppColors.textPrimary,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.1,
-        ),
-        titleSmall: GoogleFonts.inter(
-          color: AppColors.textPrimary,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.1,
-        ),
-        bodyLarge: GoogleFonts.inter(
-          color: AppColors.textPrimary,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.15,
-          height: 1.4,
-        ),
-        bodyMedium: GoogleFonts.inter(
-          color: AppColors.textSecondary,
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.1,
-          height: 1.4,
-        ),
-        bodySmall: GoogleFonts.inter(
-          color: AppColors.textMuted,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-          height: 1.35,
-        ),
-        labelLarge: GoogleFonts.inter(
-          color: AppColors.textPrimary,
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.5,
-        ),
-        labelMedium: GoogleFonts.inter(
-          color: AppColors.textSecondary,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
-        ),
-        labelSmall: GoogleFonts.inter(
-          color: AppColors.textMuted,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
-        ),
+      brightness: brightness,
+      fontFamily: 'Lexend',
+      scaffoldBackgroundColor: c.background,
+      extensions: [c],
+      textTheme: text,
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: c.action,
+        onPrimary: c.onAction,
+        secondary: c.sand,
+        onSecondary: c.onSand,
+        error: c.danger,
+        onError: c.onDanger,
+        surface: c.surface,
+        onSurface: c.ink,
+        onSurfaceVariant: c.muted,
+        outline: c.line,
+        outlineVariant: c.line,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: c.background,
+        foregroundColor: c.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-        ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        titleTextStyle: text.titleLarge,
+        systemOverlayStyle: overlayFor(brightness),
       ),
-      cardTheme: CardThemeData(
-        color: AppColors.surfaceContainer,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.largeRadius,
-          side: const BorderSide(color: AppColors.border, width: 2.0),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: c.surfaceStrong,
+        height: 68,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.action : c.muted),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => text.labelMedium!.copyWith(color: s.contains(WidgetState.selected) ? c.ink : c.muted),
         ),
       ),
+      dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surfaceContainerHigh,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.extraLargeRadius,
-          side: const BorderSide(color: AppColors.border, width: 2.5),
-        ),
-        titleTextStyle: GoogleFonts.outfit(
-          color: AppColors.textPrimary,
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-        ),
-        contentTextStyle: GoogleFonts.inter(
-          color: AppColors.textSecondary,
-          fontSize: 14,
-          height: 1.45,
-        ),
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: text.titleLarge,
+        contentTextStyle: text.bodyMedium,
       ),
-      // Neo-Brutalist Switch Styling
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: c.ink,
+        contentTextStyle: text.bodyMedium!.copyWith(color: c.background),
+        actionTextColor: c.sand,
+      ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const Color(0xFF090A0F);
-          }
-          return AppColors.textSecondary;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return AppColors.neonMint;
-          }
-          return AppColors.surfaceContainerHigh;
-        }),
-        trackOutlineColor: const WidgetStatePropertyAll(Color(0xFF000000)),
-        trackOutlineWidth: const WidgetStatePropertyAll(2.0),
-        thumbIcon: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const Icon(Icons.check_rounded, color: Color(0xFF090A0F), size: 14);
-          }
-          return null;
-        }),
-      ),
-      // Neo-Brutalist Sharp Chips
-      chipTheme: ChipThemeData(
-        backgroundColor: AppColors.surfaceContainer,
-        selectedColor: AppColors.neonMint,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.largeRadius,
-          side: const BorderSide(color: AppColors.border, width: 2.0),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.onAction : c.muted,
         ),
-        labelStyle: GoogleFonts.inter(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.action : c.surfaceStrong,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      ),
-      // Neo-Brutalist Sharp Buttons
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.neonMint,
-          foregroundColor: const Color(0xFF090A0F),
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.largeRadius,
-            side: const BorderSide(color: Color(0xFF000000), width: 2.0),
-          ),
-          textStyle: GoogleFonts.inter(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.3,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.border, width: 2.0),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.largeRadius,
-          ),
-          textStyle: GoogleFonts.inter(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.action : c.muted,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceContainer,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: AppRadius.largeRadius,
-          borderSide: const BorderSide(color: AppColors.border, width: 2.0),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.largeRadius,
-          borderSide: const BorderSide(color: AppColors.border, width: 2.0),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadius.largeRadius,
-          borderSide: const BorderSide(color: AppColors.neonMint, width: 2.5),
-        ),
-        hintStyle: GoogleFonts.inter(
-          color: AppColors.textMuted,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
+        fillColor: c.surface,
+        hintStyle: text.bodyLarge!.copyWith(color: c.muted),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: outline,
+        enabledBorder: outline,
+        focusedBorder: outline.copyWith(borderSide: BorderSide(color: c.action, width: 2)),
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.divider,
-        thickness: 2,
-        space: 24,
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: c.action, textStyle: text.titleMedium),
       ),
     );
   }

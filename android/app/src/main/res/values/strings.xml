@@ -1,10 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Refocus</string>
-    <string name="accessibility_service_description">Refocus uses this service strictly to detect when user-selected distracting apps are opened during an active focus session, displaying a blocking screen to help you stay focused. It does not read screen content, keystrokes, or personal data.</string>
-    <string name="accessibility_service_summary">Focus session app blocker</string>
-    <string name="notification_channel_name">Focus Session</string>
-    <string name="notification_channel_desc">Shows active focus session status and remaining time</string>
-    <string name="notification_title">Focus Session Active</string>
-    <string name="notification_text">Distracting apps are blocked</string>
+    <string name="notification_channel_name">Focus session</string>
+    <string name="notification_channel_desc">Shows that a session is running and how long is left</string>
+    <string name="notification_title">Focus session running</string>
+    <string name="notification_text">The apps you chose are blocked</string>
+    <string name="notification_text_usage_off">Blocking is off. Turn Usage Access back on for Refocus</string>
+    <string name="done_channel_name">Session finished</string>
+    <string name="done_title">Focus session complete</string>
+    <string name="done_text">Your apps are unlocked.</string>
+    <string name="nudge_channel_name">Session reminders</string>
+    <string name="nudge_title">%1$s is on your blocked list</string>
+    <string name="nudge_text">Tap to get back to your focus session.</string>
+    <string name="guard_title">Blocking is off</string>
+    <string name="guard_text">Usage Access was turned off, so Refocus can\'t block anything. The timer is still running, but this time won\'t count as focus.</string>
+    <string name="guard_fix">Turn it back on</string>
+    <string name="guard_later">Not now</string>
+    <string name="uninstall_title">%1$s left in your session</string>
+    <string name="uninstall_text">Removing Refocus ends the session and deletes your focus history. Tap to go back to it.</string>
+    <string name="block_title">%1$s can wait</string>
+    <string name="block_text">You blocked it for this session.</string>
+    <string name="block_back">Back to my session</string>
+    <string name="block_home">Go to home screen</string>
+    <string name="block_attempts_one">First blocked open this session</string>
+    <string name="block_attempts_many">%1$d blocked opens this session</string>
+    <string name="block_time_left">Time left</string>
+    <string name="break_offer">Take a 2 minute break (%1$d left)</string>
+    <string name="break_wait">Do you need this right now? %1$d</string>
+    <string name="break_confirm">Open %1$s for 2 minutes</string>
+    <string name="video_time_left">%1$s left in session</string>
+    <string name="video_close">Close video</string>
+    <string name="share_label">Save to study videos</string>
 </resources>

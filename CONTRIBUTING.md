@@ -17,7 +17,7 @@ Thank you for your interest in contributing to **Refocus**! We welcome contribut
   - [Running the Project](#running-the-project)
 - [Project Architecture & Guidelines](#project-architecture--guidelines)
   - [Dual-Engine Architecture](#dual-engine-architecture)
-  - [Neo-Brutalism Design System](#neo-brutalism-design-system)
+  - [Design System](#design-system)
   - [State Management & Data](#state-management--data)
 - [Coding Conventions](#coding-conventions)
   - [Dart & Flutter](#dart--flutter)
@@ -69,7 +69,7 @@ Feature requests are always welcome! When opening an issue:
 - **Dart SDK**: Included with Flutter
 - **Android SDK**: API Level 26 (Android 8.0) minimum, API Level 34+ target
 - **JDK**: Version 17+
-- **Android Device / Emulator**: A physical Android device is recommended for testing native Accessibility, Notification Listener, and Lock Task Mode features.
+- **Android Device / Emulator**: A physical Android device is recommended for testing native Usage Access, Notification Listener, and Lock Task Mode features.
 
 ### Getting the Code
 
@@ -116,22 +116,16 @@ Refocus relies on tight cooperation between Flutter and native Android:
 * **Flutter Layer (`lib/`)**:
   - `app/`: Theme, router configuration, global constants.
   - `core/`: Database helpers, models, native bridge services, reusable UI components.
-  - `features/`: Feature modules (`home`, `focus`, `wellbeing`, `history`, `app_selection`, `settings`, `onboarding`).
+  - `features/`: Feature modules (`home`, `focus`, `videos`, `stats`, `app_selection`, `settings`, `onboarding`).
 * **Kotlin Native Layer (`android/app/src/main/kotlin/com/refocusagain/refocus_again/`)**:
-  - `service/`: `RefocusAccessibilityService` (app launch interceptor), `RefocusNotificationListener` (alert silencer), `FocusBlockerService` (foreground timer & notification).
+  - `service/`: `RefocusNotificationListener` (alert silencer), `FocusBlockerService` (open-app detection, timer notification).
   - `blocking/`: `BlockController`, `SessionStateManager`, `NotificationBlockController`.
-  - `ui/`: `BlockActivity` (native instant-intervention screen).
+  - `ui/`: `BlockActivity` (block screen), `VideoActivity` (study video player).
   - `bridge/`: `RefocusNativeBridge` (MethodChannel handler).
 
-### Neo-Brutalism Design System
+### Design System
 
-All screens in Refocus adhere to our **Neo-Brutalism** aesthetic:
-- **Base Canvas**: Deep Obsidian (`#090A0F`).
-- **Cards**: Flat solid surfaces (`#12151E`), sharp corners (`4px` max, `AppRadius.large`), solid high-contrast borders (`2px` solid `#2E384D`), zero blur hard drop shadows (`Offset(4, 4)` `#000000`).
-- **Buttons**: High contrast, tactile press feedback (`Offset(1, 1)` on tap), solid 2.5px borders.
-- **Accents**: Neon Mint (`#00E699`), Electric Cyan (`#38BDF8`), Coral Red (`#F43F5E`), Warm Amber (`#FBBF24`).
-- **No Soft Blurs / Frosted Glass**: Use solid container tiers instead of gradient fades or backdrop filters.
-- Reusable UI building blocks are found in [`lib/core/widgets/refocus_components.dart`](lib/core/widgets/refocus_components.dart).
+Refocus is built around the hourglass in its logo: sand colour means time, green means something to tap. The rules are in [AGENTS.md](AGENTS.md) (Rule 2), the tokens in [`lib/app/theme.dart`](lib/app/theme.dart) and the shared widgets in [`lib/core/widgets/refocus_components.dart`](lib/core/widgets/refocus_components.dart). Check every new screen in light and dark.
 
 ### State Management & Data
 

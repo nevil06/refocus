@@ -1,9 +1,12 @@
 package com.refocusagain.refocus_again.service
 
+import android.content.ComponentName
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.refocusagain.refocus_again.blocking.NotificationBlockController
+import com.refocusagain.refocus_again.blocking.SessionStateManager
 
 class RefocusNotificationListener : NotificationListenerService() {
 
@@ -11,12 +14,45 @@ class RefocusNotificationListener : NotificationListenerService() {
         private const val TAG = "RefocusNotifListener"
         var isListenerConnected = false
             private set
+
+        private fun component(context: Context) =
+            ComponentName(context, RefocusNotificationListener::class.java)
+
+        /** Listen only while a focus session is running. */
+        fun connectForSession(context: Context) {
+            if (isListenerConnected) return
+            try {
+                requestRebind(component(context))
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not rebind notification listener: ${e.message}")
+            }
+        }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         isListenerConnected = true
         Log.d(TAG, "RefocusNotificationListener connected and ready")
+        if (!SessionStateManager.isSessionActive(this)) {
+            disconnect()
+        } else if (!FocusBlockerService.isRunning) {
+            // Android reconnects this listener right after a restart, often well before BootReceiver runs.
+            try {
+                FocusBlockerService.startService(this)
+            } catch (e: Exception) {
+                Log.w(TAG, "Blocker not started yet, BootReceiver will do it: ${e.message}")
+            }
+        }
+    }
+
+    private fun disconnect() {
+        // Android keeps the grant; this only stops delivery until the next session.
+        isListenerConnected = false
+        try {
+            requestUnbind()
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not unbind notification listener: ${e.message}")
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -28,6 +64,10 @@ class RefocusNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
         if (sbn == null) return
+        if (!SessionStateManager.isSessionActive(this)) {
+            disconnect()
+            return
+        }
 
         try {
             val pkg = sbn.packageName ?: "unknown"

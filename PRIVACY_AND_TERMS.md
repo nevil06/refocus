@@ -1,7 +1,7 @@
 # Refocus: Privacy Policy & Terms of Service
 
-**Last Updated:** September 20, 2026  
-**Effective Date:** September 20, 2026  
+**Last Updated:** December 30, 2026  
+**Effective Date:** December 30, 2026  
 **Application Name:** Refocus (Refocus Again)  
 **Package Name:** `com.refocusagain.refocus_again`  
 **Developer / Maintainer:** Nevil Anson Dsouza / CoLeX Open Source  
@@ -12,7 +12,7 @@
 ## Quick Summary
 * **Local-First:** All focus timers, session histories, customized app blocklists, and streaks remain stored **locally on your device** in a private SQLite database.
 * **No Sensitive Data Selling or Tracking:** We do not collect, read, or sell personal identifiers, passwords, text messages, browsing histories, or contact lists.
-* **Sensitive Permissions Disclosure:** Android Accessibility Service and Notification Listener are utilized solely to enforce user-configured app blocking during active focus sessions. They never extract or transmit on-screen content or message text.
+* **Sensitive Permissions Disclosure:** Android Usage Access and Notification Listener are utilized solely to enforce user-configured app blocking during active focus sessions. They never extract or transmit on-screen content or message text.
 * **Aggregate Telemetry:** We use Google Analytics for Firebase solely to track non-identifying aggregate metrics (app installations/first opens, session counts, and crash diagnostics) to help improve app reliability.
 
 ---
@@ -35,7 +35,8 @@ We believe in absolute data minimization. Refocus does **NOT** collect, access, 
 
 ### 2. Information Handled Locally On Your Device
 The following data is created during your use and stored **strictly on-device** in an internal, sandboxed SQLite database (`refocus.db`):
-* **Focus Session Records:** Start time, duration, strictness mode tier, and completion status.
+* **Focus Session Records:** Start time, duration, strictness mode tier, and completion status, how often a blocked app was opened, and how long blocking was turned off.
+* **Study Videos:** The link, title and channel name of YouTube videos and playlists you save.
 * **Application Blocklists:** The package names of apps you designate to be blocked during focus sessions.
 * **User Preferences:** Chosen daily goals, UI theme preferences, onboarding completion flags, and chosen display name.
 
@@ -46,13 +47,17 @@ This data never leaves your device and is permanently destroyed if you uninstall
 ### 3. Sensitive Android Permissions & Prominent Disclosures
 To provide distraction-blocking capabilities, Refocus requests specific Android permissions. In full accordance with **Google Play Developer Program Policies**, we provide the following explicit disclosures:
 
-#### A. Accessibility Service API (`android.permission.BIND_ACCESSIBILITY_SERVICE`)
-* **Purpose:** Refocus uses the Android Accessibility Service API exclusively to detect when an application designated on your active blocklist enters the foreground during an active focus session. When detected, Refocus displays the blocking shield overlay to help you stay focused.
-* **Data Boundary Guarantee:** The Accessibility Service:
-  - **Never** monitors, reads, captures, or transmits keystrokes, form inputs, or screen text.
-  - **Never** captures user interactions outside of checking the foreground application package name.
-  - **Never** alters user settings or interacts with device controls without user initiation.
-  - Can be enabled or revoked at any time via Android System Settings -> Accessibility.
+#### A. Usage Access (`android.permission.PACKAGE_USAGE_STATS`)
+* **Purpose:** During an active focus session, Refocus uses Usage Access to detect which application is open. If it is on your active blocklist, Refocus shows its block screen.
+* **Data Boundary Guarantee:** Usage Access:
+  - Reports only which application was opened and when. It cannot expose screen content, keystrokes or form inputs.
+  - Is checked only while a focus session is running. The information is compared in memory and is not stored or transmitted.
+  - Can be revoked at any time via Android System Settings. If you revoke it during a session, the timer keeps running and Refocus asks for it back.
+* **Uninstall reminder:** During a session, Refocus also uses this to notice Android's uninstall dialog and shows a notification with the time left. It never prevents you from uninstalling any application, including Refocus.
+* **No Accessibility access:** Refocus does not use the Android Accessibility Service API.
+
+#### A2. Display Over Other Apps (`android.permission.SYSTEM_ALERT_WINDOW`)
+* **Purpose:** Optional. Lets Refocus bring its block screen to the front when a blocked application opens. Refocus does not draw floating windows over other applications.
 
 #### B. Notification Listener Service (`android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`)
 * **Purpose:** Refocus uses the Notification Listener Service during active focus sessions to inspect incoming notification origin packages. If an incoming notification originates from a blocked application, Refocus silently suppresses the heads-up interruption.
@@ -60,12 +65,12 @@ To provide distraction-blocking capabilities, Refocus requests specific Android 
   - **Never** reads, logs, stores, or transmits notification titles, message bodies, sender identities, or notification payload data.
   - Only inspects the originating package name (e.g., `com.instagram.android`) against your local active blocklist.
 
-#### C. Installed Applications Query (`QUERY_ALL_PACKAGES` / Usage Access)
+#### C. Installed Applications Query (launcher query)
 * **Purpose:** Refocus inspects the list of installed applications on your device solely to display your installed apps inside the App Selection screen, allowing you to choose which apps you wish to block.
 * **Data Boundary Guarantee:** The list of installed applications is processed strictly in memory on your device and is never uploaded or transferred.
 
 #### D. Screen Pinning & Lock Task (`android.app.Activity.startLockTask`)
-* **Purpose:** When you choose "Locked" strict mode, Refocus activates Android's official Screen Pinning API to keep the focus timer pinned on your screen.
+* **Purpose:** If you turn on "Pin the screen", Refocus activates Android's official Screen Pinning API to keep the focus timer pinned on your screen.
 * **Safety Valve:** Refocus intentionally preserves Android's physical unpinning gesture (holding Back + Overview) to ensure uninterrupted access to emergency dialers, emergency alerts, and vital communications at all times.
 
 ---
@@ -80,10 +85,17 @@ Refocus integrates **Google Analytics for Firebase** (provided by Google LLC) to
 * **Purpose:** To understand aggregate usage, fix bugs, and verify how many people use the application.
 * **Privacy Controls:** Firebase Analytics processes data in compliance with the Google Privacy Policy. You can learn more at: [https://policies.google.com/privacy](https://policies.google.com/privacy).
 
+#### YouTube
+Refocus uses **YouTube API Services** (YouTube's embedded player) to play the study videos you save.
+* When you save a video, Refocus sends its link to YouTube to look up the title. When you play it, YouTube's player loads from Google and may collect data and use cookies as described in the [Google Privacy Policy](https://policies.google.com/privacy).
+* Refocus does not send your sessions, blocklist or name to YouTube, and does not use your YouTube account.
+* By playing videos in Refocus you agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms).
+* If you do not use study videos, Refocus does not contact YouTube.
+
 ---
 
 ### 5. Data Retention & Deletion
-* **On-Device Data:** You retain full ownership of your data. You can delete all session history, blocklists, and profile preferences at any time by going to **Android Settings -> Apps -> Refocus -> Storage -> Clear Data**, or by uninstalling the application.
+* **On-Device Data:** You retain full ownership of your data. You can delete your session history in **Refocus -> Settings -> Delete session history**, and saved videos in the Videos tab. You can delete all session history, blocklists, and profile preferences at any time by going to **Android Settings -> Apps -> Refocus -> Storage -> Clear Data**, or by uninstalling the application.
 * **Analytics Data:** Aggregate, anonymized analytics logged to Firebase are retained according to standard Firebase retention windows (maximum 14 months) and automatically deleted thereafter.
 
 ---
@@ -138,7 +150,7 @@ Refocus is licensed under the **MIT License**. You are granted a free, non-exclu
 ---
 
 ### 4. Third-Party Applications & System Behavior
-Refocus operates by interfacing with standard Android operating system APIs (`AccessibilityService`, `NotificationListenerService`, `startLockTask`). The application does not modify, alter, hack, or inject code into third-party applications. Operating system updates or OEM modifications (e.g., aggressive battery management software) may alter background service reliability.
+Refocus operates by interfacing with standard Android operating system APIs (`UsageStatsManager`, `NotificationListenerService`, `startLockTask`). The application does not modify, alter, hack, or inject code into third-party applications. Operating system updates or OEM modifications (e.g., aggressive battery management software) may alter background service reliability.
 
 ---
 

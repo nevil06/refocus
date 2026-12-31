@@ -10,19 +10,6 @@ object NotificationBlockController {
     private const val PREFS_SETTINGS = "refocus_settings_prefs"
     private const val KEY_NOTIFICATION_BLOCKING_ENABLED = "notification_blocking_enabled"
 
-    // Critical system packages that should NEVER have their notifications silenced
-    private val SYSTEM_EXEMPT_PACKAGES = setOf(
-        "com.refocusagain.refocus_again",
-        "android",
-        "com.android.systemui",
-        "com.android.settings",
-        "com.android.phone",
-        "com.google.android.dialer",
-        "com.samsung.android.incallui",
-        "com.android.emergency",
-        "com.google.android.packageinstaller"
-    )
-
     fun isNotificationBlockingEnabled(context: Context): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
         return prefs.getBoolean(KEY_NOTIFICATION_BLOCKING_ENABLED, true)
@@ -39,8 +26,8 @@ object NotificationBlockController {
         val packageName = sbn.packageName
         if (packageName.isNullOrBlank()) return false
 
-        // 1. Never suppress system, dialer, or emergency packages
-        if (SYSTEM_EXEMPT_PACKAGES.contains(packageName)) {
+        // 1. Never suppress essential apps: payments, banking, calls, SMS, system
+        if (EssentialApps.isEssential(context, packageName)) {
             return false
         }
 

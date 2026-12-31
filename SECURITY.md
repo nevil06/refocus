@@ -1,6 +1,6 @@
 # Security Policy
 
-The **Refocus** team and maintainers take the security and privacy of our users seriously. Because Refocus relies on privileged Android system permissions (such as `AccessibilityService` and `NotificationListenerService`) to perform app blocking, we uphold the highest standards of local privacy, data confinement, and safety.
+The **Refocus** team and maintainers take the security and privacy of our users seriously. Because Refocus relies on privileged Android system permissions (such as `UsageStatsManager` and `NotificationListenerService`) to perform app blocking, we uphold the highest standards of local privacy, data confinement, and safety.
 
 ---
 
@@ -26,7 +26,7 @@ If you discover a security vulnerability or privacy concern within Refocus, plea
 2. Use the subject line: `[SECURITY] Vulnerability Report - Refocus`
 3. Provide a detailed report including:
    - Description of the vulnerability and its potential impact.
-   - Affected component (Flutter UI, Kotlin Accessibility Service, MethodChannel bridge, SQLite storage, etc.).
+   - Affected component (Flutter UI, Kotlin blocker service, MethodChannel bridge, SQLite storage, etc.).
    - Exact steps to reproduce the issue (including proof-of-concept scripts or commands, if applicable).
    - Android OS versions and device models tested.
 
@@ -43,10 +43,10 @@ If you discover a security vulnerability or privacy concern within Refocus, plea
 
 Refocus is built according to strict privacy-by-design principles:
 
-### 1. Accessibility Service Scope
-- The `RefocusAccessibilityService` is utilized **strictly to detect foreground application package changes** (`TYPE_WINDOW_STATE_CHANGED`).
-- Refocus does **not** inspect UI tree contents, read keystrokes, log input text, or track user interaction inside applications.
-- Accessibility event data is transient and discarded immediately after comparing package names against the user's blacklist.
+### 1. Usage Access Scope
+- `FocusBlockerService` uses Usage Access **strictly to detect which application is open**, and only while a focus session is running.
+- Refocus has **no** accessibility service. It cannot inspect UI contents, read keystrokes, or observe interaction inside applications.
+- Usage events are compared in memory with the user's blocklist and then discarded.
 
 ### 2. Notification Listener Scope
 - The `RefocusNotificationListener` checks the originating package name of incoming notifications.

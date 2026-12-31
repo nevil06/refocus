@@ -1,239 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/blockRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/night"
     android:orientation="vertical"
-    android:background="@color/bg_obsidian"
-    android:paddingStart="24dp"
-    android:paddingEnd="24dp"
-    android:paddingTop="36dp"
-    android:paddingBottom="28dp">
-
-    <!-- Top Bar: Branding & Session Badge -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginBottom="24dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="REFOCUS"
-            android:textColor="@color/electric_cyan"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.15" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <!-- Status Tag -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_brutal_badge"
-            android:paddingStart="10dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="5dp"
-            android:paddingBottom="7dp">
-
-            <View
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:background="@color/neon_mint"
-                android:layout_marginEnd="6dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="FOCUS ACTIVE"
-                android:textColor="@color/neon_mint"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.08" />
-        </LinearLayout>
-    </LinearLayout>
+    android:padding="24dp">
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
-        android:overScrollMode="never"
-        android:scrollbars="none">
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center">
+            android:gravity="center_vertical"
+            android:orientation="vertical">
 
-            <!-- Blocked App Icon with Lock Tag -->
-            <FrameLayout
-                android:layout_width="wrap_content"
+            <ImageView
+                android:id="@+id/ivBlockedAppIcon"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginBottom="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_hourglass" />
+
+            <TextView
+                android:id="@+id/tvBlockTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:fontFamily="@font/lexend_semibold"
+                android:textColor="@color/night_ink"
+                android:textSize="32sp"
+                tools:text="YouTube can wait" />
+
+            <TextView
+                android:id="@+id/tvBlockedAppName"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:layout_marginBottom="18dp">
+                android:fontFamily="@font/lexend_regular"
+                android:lineSpacingMultiplier="1.2"
+                android:textColor="@color/night_muted"
+                android:textSize="16sp" />
 
-                <FrameLayout
-                    android:layout_width="74dp"
-                    android:layout_height="74dp"
-                    android:background="@drawable/bg_brutal_icon_box"
-                    android:paddingEnd="4dp"
-                    android:paddingBottom="4dp">
-
-                    <ImageView
-                        android:id="@+id/ivBlockedAppIcon"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="Blocked App Icon"
-                        android:src="@drawable/ic_shield_brutal" />
-                </FrameLayout>
-
-                <!-- Corner Lock Badge -->
-                <ImageView
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_gravity="bottom|end"
-                    android:background="@drawable/bg_brutal_lock_badge"
-                    android:padding="5dp"
-                    android:contentDescription="Locked"
-                    android:src="@drawable/ic_lock_brutal" />
-            </FrameLayout>
-
-            <!-- Headline -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ACCESS RESTRICTED"
-                android:textColor="@color/text_primary"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06"
-                android:layout_marginBottom="12dp" />
-
-            <!-- Subtitle Description Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:background="@drawable/bg_brutal_card"
-                android:paddingStart="18dp"
-                android:paddingEnd="22dp"
-                android:paddingTop="14dp"
-                android:paddingBottom="18dp"
-                android:layout_marginBottom="20dp">
-
-                <TextView
-                    android:id="@+id/tvBlockedAppName"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="This application is blocked."
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:gravity="center"
-                    android:layout_marginBottom="4dp" />
+                android:layout_marginTop="32dp"
+                android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Stay on track. You chose to block this distraction to protect your deep work."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp"
-                    android:gravity="center"
-                    android:lineSpacingMultiplier="1.2" />
-            </LinearLayout>
-
-            <!-- Big Countdown Timer Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:background="@drawable/bg_brutal_timer_card"
-                android:paddingStart="20dp"
-                android:paddingEnd="24dp"
-                android:paddingTop="18dp"
-                android:paddingBottom="22dp"
-                android:layout_marginBottom="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="SESSION TIME REMAINING"
-                    android:textColor="@color/neon_mint"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.12"
-                    android:layout_marginBottom="6dp" />
+                    android:fontFamily="@font/lexend_regular"
+                    android:text="@string/block_time_left"
+                    android:textColor="@color/night_muted"
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tvRemainingTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="--:--"
-                    android:textColor="@color/text_primary"
-                    android:textSize="42sp"
-                    android:textStyle="bold"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="-0.03" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Strict blocker active • App closes immediately"
-                    android:textColor="@color/text_muted"
-                    android:textSize="12sp"
-                    android:layout_marginTop="6dp" />
+                    android:fontFamily="@font/lexend_regular"
+                    android:textColor="@color/sand"
+                    android:textSize="48sp"
+                    tools:text="24:10" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/tvAttempts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="@font/lexend_regular"
+                android:textColor="@color/night_muted"
+                android:textSize="14sp" />
         </LinearLayout>
     </ScrollView>
 
-    <!-- Bottom Action CTA Buttons -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:layout_marginTop="8dp">
+    <TextView
+        android:id="@+id/btnBackToFocus"
+        style="@style/BlockButton"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_button_sand"
+        android:text="@string/block_back"
+        android:textColor="@color/on_sand" />
 
-        <!-- Primary Action: Return to Refocus -->
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnBackToFocus"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:backgroundTint="@null"
-            android:background="@drawable/bg_brutal_button_primary"
-            android:text="← RETURN TO REFOCUS"
-            android:textColor="@color/button_text"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.05"
-            android:stateListAnimator="@null"
-            android:layout_marginBottom="8dp" />
+    <TextView
+        android:id="@+id/btnExitToHome"
+        style="@style/BlockButton"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_button_quiet"
+        android:text="@string/block_home"
+        android:textColor="@color/night_ink" />
 
-        <!-- Secondary Action: Return to Home Launcher -->
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnExitToHome"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:backgroundTint="@null"
-            android:background="@drawable/bg_brutal_button_secondary"
-            android:text="EXIT TO PHONE HOME SCREEN"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.04"
-            android:stateListAnimator="@null" />
-    </LinearLayout>
-
+    <TextView
+        android:id="@+id/btnTakeBreak"
+        style="@style/BlockButton"
+        android:layout_marginTop="4dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:textColor="@color/night_muted" />
 </LinearLayout>

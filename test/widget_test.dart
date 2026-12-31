@@ -12,6 +12,9 @@ import 'package:refocus_again/core/utils/time_utils.dart';
 import 'package:refocus_again/core/widgets/refocus_components.dart';
 import 'package:refocus_again/core/services/analytics_service.dart';
 import 'package:refocus_again/core/services/firebase_analytics_dispatcher.dart';
+import 'package:refocus_again/core/models/study_video.dart';
+import 'package:refocus_again/features/focus/widgets/sand_timer.dart';
+import 'package:refocus_again/features/stats/stats.dart';
 import 'package:refocus_again/features/focus/widgets/strict_mode_dialog.dart';
 import 'package:refocus_again/features/onboarding/providers/onboarding_provider.dart';
 import 'package:refocus_again/features/onboarding/screens/name_setup_screen.dart';
@@ -128,75 +131,116 @@ void main() {
   group('PermissionStatusState Tests', () {
     test('instantiates with permissions and Screen Pinning properties', () {
       const state = PermissionStatusState(
-        isAccessibilityGranted: true,
+        isUsageAccessGranted: true,
+        canShowBlockScreen: false,
         isBatteryOptimizationIgnored: true,
         isNotificationGranted: true,
         isNotificationListenerGranted: true,
         isScreenPinningEnabled: true,
       );
 
-      expect(state.isAccessibilityGranted, true);
+      expect(state.isUsageAccessGranted, true);
       expect(state.isNotificationListenerGranted, true);
       expect(state.isScreenPinningEnabled, true);
       expect(state.isCorePermissionGranted, true);
     });
   });
 
-  group('Premium Dark Theme & Component Tests', () {
-    test('AppColors verify violet / obsidian dark tokens', () {
-      expect(AppColors.deepObsidian, const Color(0xFF090A0F));
-      expect(AppColors.background, const Color(0xFF090A0F));
-      expect(AppColors.primary, const Color(0xFF8B5CF6));
-      expect(AppColors.surface, const Color(0xFF12151E));
-      expect(AppColors.surfaceElevated, const Color(0xFF1A1F2C));
-      expect(AppColors.neonMint, const Color(0xFF00E699));
-      expect(AppColors.electricCyan, const Color(0xFF38BDF8));
-      expect(AppColors.royalIndigo, const Color(0xFF818CF8));
-    });
+  group('Theme and components', () {
+    test('text and buttons meet WCAG AA contrast in both themes', () {
+      double contrast(Color a, Color b) {
+        final x = a.computeLuminance(), y = b.computeLuminance();
+        return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
+      }
 
-    test('AppRadius tokens verify Neo-Brutalism sharp shape scale', () {
-      expect(AppRadius.small, 2.0);
-      expect(AppRadius.medium, 3.0);
-      expect(AppRadius.large, 4.0);
-      expect(AppRadius.extraLarge, 4.0);
-      expect(AppRadius.full, 4.0);
+      for (final c in [RefocusColors.day, RefocusColors.night]) {
+        for (final (text, background) in [
+          (c.ink, c.background), (c.ink, c.surface), (c.ink, c.surfaceStrong), //
+          (c.muted, c.background), (c.muted, c.surface), (c.muted, c.surfaceStrong),
+          (c.onAction, c.action), (c.action, c.background), (c.action, c.surface),
+          (c.onSand, c.sand), (c.onDanger, c.danger), (c.danger, c.surface),
+        ]) {
+          expect(contrast(text, background), greaterThanOrEqualTo(4.5), reason: '$text on $background');
+        }
+      }
     });
 
     testWidgets('RefocusButton renders with text and triggers callback', (tester) async {
-      bool tapped = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: RefocusButton(
-              text: 'Start Focus',
-              onPressed: () => tapped = true,
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('Start Focus'), findsOneWidget);
+      var tapped = false;
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(body: RefocusButton(text: 'Start Focus', onPressed: () => tapped = true)),
+      ));
       await tester.tap(find.text('Start Focus'));
       expect(tapped, true);
     });
 
-    testWidgets('RefocusProgressRing renders time text and subtitle', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: const Scaffold(
-            body: RefocusProgressRing(
-              progress: 0.6,
-              timeText: '24:17',
-              subtitle: '25m planned',
-            ),
-          ),
+    testWidgets('SandTimer reads out the time once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: SandTimer(progress: 0.6, time: '24:17', details: (_, _, _) => const Text('Physics')),
         ),
-      );
+      ));
+      expect(find.bySemanticsLabel('24:17 left'), findsOneWidget);
+      semantics.dispose();
+    });
+  });
 
-      expect(find.text('24:17'), findsOneWidget);
-      expect(find.text('25m planned'), findsOneWidget);
+  group('Video links', () {
+    test('finds videos and playlists in shared text', () {
+      ({String id, bool isPlaylist})? link(String t) => parseVideoLink(t).link;
+      expect(link('https://www.youtube.com/watch?v=aircAruvnKk&t=5s'), (id: 'aircAruvnKk', isPlaylist: false));
+      expect(link('Watch this https://youtu.be/aircAruvnKk?si=abc now'), (id: 'aircAruvnKk', isPlaylist: false));
+      expect(link('m.youtube.com/live/aircAruvnKk'), (id: 'aircAruvnKk', isPlaylist: false));
+      expect(link('https://youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi'),
+          (id: 'PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi', isPlaylist: true));
+    });
+
+    test('refuses Shorts and other sites', () {
+      expect(parseVideoLink('https://youtube.com/shorts/aircAruvnKk').problem, VideoLinkProblem.isShort);
+      for (final text in ['hello', 'https://vimeo.com/1', 'https://notyoutube.com/watch?v=aircAruvnKk', 'https://youtu.be/x"onload']) {
+        expect(parseVideoLink(text).problem, VideoLinkProblem.notYouTube, reason: text);
+      }
+    });
+  });
+
+  group('Stats', () {
+    final now = DateTime(2026, 3, 10, 18);
+    FocusSessionModel session(int daysAgo, {int minutes = 60, int unprotected = 0, SessionStatus status = SessionStatus.completed}) {
+      final start = DateTime(2026, 3, 10 - daysAgo, 9);
+      return FocusSessionModel(
+        id: '$daysAgo-$minutes-$status',
+        startTime: start,
+        plannedEndTime: start.add(Duration(minutes: minutes)),
+        durationSeconds: minutes * 60,
+        status: status,
+        createdAt: start,
+        blockedApps: const [],
+        blockedAttempts: 2,
+        unprotectedSeconds: unprotected * 60,
+      );
+    }
+
+    test('time with blocking off is not counted', () {
+      expect(computeStats([session(0, unprotected: 20)], now).todayMinutes, 40);
+    });
+
+    test('streak survives an unfinished today and breaks on a gap', () {
+      expect(computeStats([session(1), session(2), session(4)], now).streakDays, 2);
+      expect(computeStats([session(0), session(1)], now).streakDays, 2);
+      expect(computeStats([session(2)], now).streakDays, 0);
+    });
+
+    test('a session mostly without blocking earns no streak day', () {
+      expect(computeStats([session(0, unprotected: 30)], now).streakDays, 0);
+    });
+
+    test('counts early exits as started but not finished', () {
+      final stats = computeStats([session(0), session(1, status: SessionStatus.interrupted)], now);
+      expect((stats.finished, stats.started, stats.blockedOpensThisWeek), (1, 2, 4));
+      expect(stats.weekMinutes, 60);
     });
   });
 
@@ -223,7 +267,7 @@ void main() {
       expect(prefs.getString(AppConstants.keyUserName), 'Sarah Connor');
     });
 
-    testWidgets('NameSetupScreen renders title and disables button when empty', (tester) async {
+    testWidgets('NameSetupScreen can be skipped or filled in', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
@@ -233,21 +277,21 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
           ],
           child: MaterialApp(
-            theme: AppTheme.darkTheme,
+            theme: AppTheme.light,
             home: const NameSetupScreen(),
           ),
         ),
       );
 
       expect(find.text('What should we call you?'), findsOneWidget);
-      expect(find.text('Enter your name'), findsOneWidget);
-      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
 
       // Verify typing a name activates continue
       await tester.enterText(find.byType(TextField), 'John Doe');
       await tester.pump();
 
       expect(find.text('John Doe'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
     });
   });
 
@@ -284,17 +328,17 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
           ],
           child: MaterialApp(
-            theme: AppTheme.darkTheme,
+            theme: AppTheme.light,
             home: const WelcomeScreen(),
           ),
         ),
       );
 
-      expect(find.text('REFOCUS'), findsOneWidget);
+      expect(find.text('Refocus'), findsOneWidget);
       expect(find.byType(Checkbox), findsOneWidget);
 
       // Find the Get Started button
-      final getStartedFinder = find.widgetWithText(RefocusButton, 'Get Started');
+      final getStartedFinder = find.widgetWithText(RefocusButton, 'Get started');
       expect(getStartedFinder, findsOneWidget);
 
       // Initially disabled (onPressed is null)
@@ -312,10 +356,10 @@ void main() {
   });
 
   group('StrictModeStopDialog Emergency Exit Tests', () {
-    testWidgets('Locked mode displays emergency friction prompt', (tester) async {
+    testWidgets('Locked mode opens the exit only after a minute and the word STOP', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.darkTheme,
+          theme: AppTheme.light,
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
@@ -336,12 +380,16 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pump();
 
-      expect(find.text('Emergency Exit'), findsOneWidget);
-      expect(find.textContaining('Locked Mode protects your deep work'), findsOneWidget);
-      expect(find.textContaining('Emergency Stop & Unpin'), findsOneWidget);
+      expect(find.text('Emergency exit'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'stop');
+      await tester.pump();
+      RefocusButton end() => tester.widget(find.widgetWithText(RefocusButton, 'End session'));
+      expect(end().onPressed, isNull);
 
-      // Fast forward past countdown
-      await tester.pump(const Duration(seconds: 11));
+      await tester.pump(const Duration(seconds: 59));
+      expect(end().onPressed, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(end().onPressed, isNotNull);
     });
   });
 }
